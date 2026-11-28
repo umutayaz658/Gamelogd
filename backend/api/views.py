@@ -383,8 +383,8 @@ class UserViewSet(viewsets.ReadOnlyModelViewSet):
                 # request_finished signal that normally closes per-thread DB connections
                 # never fires here — without this, every Steam sync leaks one open connection.
                 connections.close_all()
-        threading.Thread(target=run_sync, daemon=False).start()
-
+        threading.Thread(target=run_sync, daemon=True).start()
+        
         return HttpResponseRedirect(f"{frontend_url}/settings?sync=steam_success")
 
     @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])
@@ -467,8 +467,8 @@ class UserViewSet(viewsets.ReadOnlyModelViewSet):
                 # request_finished signal that normally closes per-thread DB connections
                 # never fires here — without this, every Xbox sync leaks one open connection.
                 connections.close_all()
-        threading.Thread(target=run_sync, daemon=False).start()
-
+        threading.Thread(target=run_sync, daemon=True).start()
+        
         return HttpResponseRedirect(f"{frontend_url}/settings?sync=xbox_success")
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
