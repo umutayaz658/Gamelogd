@@ -30,7 +30,10 @@ export default function PlayerLogsHeader({ order, onOrderChange }: PlayerLogsHea
         <MessageSquare size={22} color="#6366f1" />
         <Text className="text-2xl font-bold text-white">{strings.playerLogs}</Text>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      {/* nestedScrollEnabled — this is a FlatList ListHeaderComponent (GameDetailScreen);
+          without it, Android lets the outer vertical list claim the gesture, and this
+          horizontal row never scrolls at all. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled>
         <View className="flex-row gap-2">
           {REVIEW_ORDER_FILTERS.map((filter) => {
             const isActive = order === filter.id;

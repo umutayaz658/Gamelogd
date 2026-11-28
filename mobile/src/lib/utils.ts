@@ -79,6 +79,20 @@ export function getAbsoluteDateTime(timestamp: string | Date): string {
     return `${hh}:${mm} · ${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 }
 
+// English-only port of frontend/src/lib/utils.ts's getTimeRemaining (same reasoning as
+// getRelativeTime above — no multi-language support on mobile). Null once expired.
+export function getTimeRemaining(expiresAt: string | Date): string | null {
+    const diffInSeconds = Math.floor((new Date(expiresAt).getTime() - Date.now()) / 1000);
+    if (diffInSeconds <= 0) return null;
+
+    const diffInMinutes = Math.floor(diffInSeconds / 60);
+    if (diffInMinutes < 60) return `${Math.max(diffInMinutes, 1)}m left`;
+    const diffInHours = Math.floor(diffInMinutes / 60);
+    if (diffInHours < 24) return `${diffInHours}h left`;
+    const diffInDays = Math.floor(diffInHours / 24);
+    return `${diffInDays}d left`;
+}
+
 export function formatCount(count: number): string {
     if (count < 1000) return String(count);
     if (count < 1_000_000) return `${(count / 1000).toFixed(1).replace(/\.0$/, '')}K`;

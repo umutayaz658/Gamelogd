@@ -33,15 +33,29 @@ export default function LoginScreen() {
       const response = await api.post('/login/', { username, password });
       await login(response.data.token);
     } catch (err: any) {
-      const data = err.response?.data;
+      // No `err.response` means the request never got a reply from any server — wrong/
+      // stale EXPO_PUBLIC_API_URL, backend down, or no network — not a real credentials
+      // rejection. Surfacing that as "Invalid credentials" sent past debugging sessions
+      // down the wrong path more than once; keep the two cases visibly distinct.
+      if (!err.response) {
+        setError(strings.networkError);
+        setIsLoading(false);
+        return;
+      }
+
+      const data = err.response.data;
 
       if (data?.status === 'verification_required' && data?.email) {
         router.push({ pathname: '/verify-email', params: { email: data.email } });
         return;
       }
 
-      const errorMsg =
-        data?.detail || data?.error || (typeof data === 'string' ? data : strings.invalidCredentials);
+      // A string body that isn't JSON is a server/proxy HTML error page (e.g. Django's
+      // own DEBUG=True DisallowedHost/500 traceback page) — never render that as-is, it
+      // dumped a full page of raw markup into this box once already (see mobile's
+      // backend/.env ALLOWED_HOSTS fix this same session).
+      const isPlainTextError = typeof data === 'string' && !/^\s*<(!doctype|html)/i.test(data);
+      const errorMsg = data?.detail || data?.error || (isPlainTextError ? data : strings.invalidCredentials);
       setError(errorMsg);
       setIsLoading(false);
     }

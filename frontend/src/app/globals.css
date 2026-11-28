@@ -194,3 +194,12 @@ body {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #3f3f46;
 }
+
+/* Post/review attachments render <video> with object-fit: cover so grid cells crop to a
+   rectangle instead of letterboxing — but entering the browser's native fullscreen keeps
+   that same object-fit, so the fullscreen view zooms in to fill the screen and crops off
+   part of the frame instead of showing it whole. Force contain only while fullscreen. */
+video:fullscreen,
+video:-webkit-full-screen {
+  object-fit: contain;
+}

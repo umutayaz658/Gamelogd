@@ -143,6 +143,10 @@ export interface Post {
     reposts_count?: number;
     is_reposted?: boolean;
     category?: string;
+    // Whatever this post is a reply TO — a Post (parent) or a Review (review_parent),
+    // discriminated by its own embedded `type` field ('post'/'review'). Backend's
+    // PostSerializer.get_parent_details returns one or the other, never both.
+    parent_details?: (Post & { type: 'post' }) | (Review & { type: 'review' }) | null;
 }
 
 export interface Review {
@@ -151,7 +155,12 @@ export interface Review {
     game: Game;
     rating: number;
     content: string;
+    // The reviewer's own "I liked this game" flag — a static attribute of the review
+    // itself, NOT whether the current viewer has liked/hearted this review (that's
+    // is_liked_by_user below). Backend's ReviewSerializer keeps these deliberately
+    // distinct (see backend/api/serializers.py's ReviewSerializer) — never conflate them.
     is_liked: boolean;
+    is_liked_by_user?: boolean;
     likes_count?: number;
     is_bookmarked?: boolean;
     bookmarks_count?: number;

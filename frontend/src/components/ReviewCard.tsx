@@ -171,13 +171,6 @@ export default function ReviewCard({ review, isDetailView = false, showAbsoluteT
         }
     };
 
-    const handleCopyLink = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        const url = `${window.location.origin}/${review.user.username}/review/${review.id}`;
-        navigator.clipboard.writeText(url);
-        setShowMenu(false);
-    };
-
     const handleNotInterested = async (e: React.MouseEvent) => {
         e.stopPropagation();
         setShowMenu(false);
@@ -294,13 +287,6 @@ export default function ReviewCard({ review, isDetailView = false, showAbsoluteT
                                             {t('deleteReview')}
                                         </button>
                                     )}
-                                    <button
-                                        onClick={handleCopyLink}
-                                        className="w-full flex items-center gap-3 px-4 py-3 text-zinc-300 hover:bg-zinc-800 transition-colors text-sm font-medium"
-                                    >
-                                        <LinkIcon className="h-4 w-4" />
-                                        {t('copyLink')}
-                                    </button>
                                     {(!user || user.username !== review.user.username) && (
                                         <>
                                             <button

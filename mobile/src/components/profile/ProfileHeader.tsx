@@ -169,7 +169,7 @@ export default function ProfileHeader({ profileUser, isOwnProfile, onUpdate, onR
         </View>
       </View>
 
-      <ImageViewerModal visible={!!viewerUri} uri={viewerUri} onClose={() => setViewerUri(null)} />
+      <ImageViewerModal visible={!!viewerUri} images={viewerUri ? [viewerUri] : []} onClose={() => setViewerUri(null)} />
     </View>
   );
 }

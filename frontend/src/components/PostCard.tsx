@@ -112,9 +112,13 @@ interface PostCardProps {
     // "X reposted" wrapper — renders the label inside this card's own bordered
     // container (at the top) instead of the caller stacking a separate div above it.
     repostedBy?: { name: string };
+    // Forwarded to this card's own PostMediaGrid calls — see PostMediaGrid's
+    // `stackVideoPairs` doc. Only ReplyModal's narrow, fixed-width target-item embed
+    // passes this; the normal feed/profile card (any viewport) leaves it off.
+    stackVideoPairs?: boolean;
 }
 
-export default function PostCard({ post, isDetailView = false, showAbsoluteTimestamp = false, hideNewsQuote = false, repostedBy }: PostCardProps) {
+export default function PostCard({ post, isDetailView = false, showAbsoluteTimestamp = false, hideNewsQuote = false, repostedBy, stackVideoPairs = false }: PostCardProps) {
     const router = useRouter();
     const { openReplyModal, openQuoteModal } = useReplyModal();
     const { user } = useAuth();
@@ -324,13 +328,6 @@ export default function PostCard({ post, isDetailView = false, showAbsoluteTimes
         } catch (error) {
             console.error("Failed to delete post", error);
         }
-    };
-
-    const handleCopyLink = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        const url = `${window.location.origin}/${post.user.username}/status/${post.id}`;
-        navigator.clipboard.writeText(url);
-        setShowMenu(false);
     };
 
     const handleNotInterested = async (e: React.MouseEvent) => {
@@ -570,13 +567,6 @@ export default function PostCard({ post, isDetailView = false, showAbsoluteTimes
                                             {t('deletePost')}
                                         </button>
                                     )}
-                                    <button
-                                        onClick={handleCopyLink}
-                                        className="w-full flex items-center gap-3 px-4 py-3 text-zinc-300 hover:bg-zinc-800 transition-colors text-sm font-medium"
-                                    >
-                                        <LinkIcon className="h-4 w-4" />
-                                        {t('copyLink')}
-                                    </button>
                                     {author.type === 'user' && (!user || user.username !== post.user.username) && (
                                         <>
                                             <button
@@ -661,6 +651,7 @@ export default function PostCard({ post, isDetailView = false, showAbsoluteTimes
                                 <PostMediaGrid
                                     items={mediaItems}
                                     onItemClick={(index) => openImageModal(mediaItems.map(m => m.url), index)}
+                                    stackVideoPairs={stackVideoPairs}
                                 />
                             );
                         })()}
@@ -708,6 +699,7 @@ export default function PostCard({ post, isDetailView = false, showAbsoluteTimes
                                             items={quotedMediaItems}
                                             compact
                                             onItemClick={(index) => openImageModal(quotedMediaItems.map(m => m.url), index, post.repost_details!)}
+                                            stackVideoPairs={stackVideoPairs}
                                         />
                                     );
                                 })()}
