@@ -256,7 +256,10 @@ export default function GameLibraryScreen() {
       </View>
 
       <View className="mb-6 rounded-xl border border-zinc-800 bg-zinc-950/80 p-4">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        {/* nestedScrollEnabled — this is a FlatList ListHeaderComponent; without it,
+            Android lets the outer vertical list claim the gesture, and this horizontal
+            row never scrolls at all. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled>
           <View className="flex-row items-center gap-3">
             <FilterTrigger
               icon={Funnel}

@@ -84,9 +84,17 @@ export default function MobileTabBar({ onLayout }: MobileTabBarProps) {
     setExpandedAnimated(false);
   };
 
+  // navigate (not push/replace) — these are lateral, equal-weight tab switches, not
+  // drill-down navigation. The 6 destinations below live inside (tabs)/(main)/'s nested
+  // <Tabs> group, which keeps each one mounted; navigate() reuses that already-mounted
+  // instance (an in-place tab jump, no native screen teardown/rebuild — no flash, scroll
+  // preserved) instead of stacking a fresh one (push) or tearing down/rebuilding the
+  // current screen (replace). It also correctly pops back to the (main) host and
+  // resurfaces the target tab when called from a drill-down screen (e.g. a game/status/
+  // review detail pushed on top), without leaving that drill-down screen stacked beneath.
   const navigate = (href: string) => {
     collapse();
-    router.push(href as never);
+    router.navigate(href as never);
   };
 
   if (!user) {

@@ -263,9 +263,12 @@ export default function ReplyModal() {
     const quotedAuthor = activeItem && !isReview(activeItem) ? resolveAuthorDisplay(activeItem) : null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+        // Fullscreen on mobile viewports, popup from `lg` up — same fix and same
+        // reasoning as PostModal.tsx (this is the same "composer in a modal" shape, just
+        // with the extra target/quoted-item preview above it).
+        <div className="fixed inset-0 z-50 flex items-center justify-center lg:p-4 bg-black/80 backdrop-blur-none lg:backdrop-blur-sm animate-in fade-in duration-200">
             <div
-                className="w-full max-w-xl bg-black border border-zinc-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in zoom-in-95 duration-200"
+                className="w-full h-full lg:h-auto lg:max-w-xl bg-black rounded-none lg:rounded-2xl lg:border lg:border-zinc-800 shadow-2xl overflow-hidden flex flex-col lg:max-h-[85vh] animate-in zoom-in-95 duration-200"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}
@@ -285,11 +288,17 @@ export default function ReplyModal() {
                     {/* Target Item (Context) - Only for Reply mode */}
                     {mode !== 'quote' && (
                         <div className="mb-4 relative">
-                            <div className="pointer-events-none opacity-80">
+                            {/* [&_video]:pointer-events-auto carves out an exception for any
+                                attached video so it can still be played/scrubbed/fullscreened —
+                                without it this card-wide pointer-events-none (which exists to
+                                stop the target's own like/repost/navigate from being clickable
+                                while it's just shown for reference) made every video attachment
+                                completely frozen/unplayable here. */}
+                            <div className="pointer-events-none opacity-80 [&_video]:pointer-events-auto">
                                 {isReview(activeItem) ? (
                                     <ReviewCard review={activeItem} />
                                 ) : (
-                                    <PostCard post={activeItem} />
+                                    <PostCard post={activeItem} stackVideoPairs />
                                 )}
                             </div>
                         </div>
@@ -347,9 +356,27 @@ export default function ReplyModal() {
                                             </span>
                                         </div>
                                         {isReview(activeItem) ? (
-                                            <div>
-                                                <div className="text-emerald-500 text-xs font-bold mb-1">{t('logged')} {[(activeItem as any).rating, '/10'].join('')}</div>
-                                                <p className="text-zinc-300 text-xs line-clamp-3 leading-relaxed">{activeItem.content || t('noReviewWritten')}</p>
+                                            // Was missing the game itself entirely (just rating + text) —
+                                            // mirrors PostCard.tsx's own quoted-review embed (its
+                                            // post.repost_review_details block) instead, so quoting a
+                                            // review actually shows which game it's about.
+                                            <div className="flex gap-3">
+                                                {activeItem.game?.cover_image && (
+                                                    <img
+                                                        src={getImageUrl(activeItem.game.cover_image)}
+                                                        alt={activeItem.game.title}
+                                                        className="w-12 h-[72px] object-cover rounded-md flex-shrink-0"
+                                                    />
+                                                )}
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="font-bold text-xs text-white mb-0.5 truncate">{activeItem.game?.title}</div>
+                                                    <div className="text-emerald-500 text-xs font-bold mb-1">{t('logged')} {[activeItem.rating, '/10'].join('')}</div>
+                                                    {activeItem.contains_spoilers ? (
+                                                        <p className="text-zinc-500 text-xs italic">{t('spoilers')}</p>
+                                                    ) : (
+                                                        <p className="text-zinc-300 text-xs line-clamp-3 leading-relaxed">{activeItem.content || t('noReviewWritten')}</p>
+                                                    )}
+                                                </div>
                                             </div>
                                         ) : (
                                             <div>
@@ -358,7 +385,7 @@ export default function ReplyModal() {
                                                 {(() => {
                                                     const quotedMediaItems = getQuotedMediaItems(activeItem);
                                                     if (quotedMediaItems.length === 0) return null;
-                                                    return <PostMediaGrid items={quotedMediaItems} compact className="mt-1.5" />;
+                                                    return <PostMediaGrid items={quotedMediaItems} compact stackVideoPairs className="mt-1.5" />;
                                                 })()}
                                             </div>
                                         )}
@@ -372,6 +399,7 @@ export default function ReplyModal() {
                                             items={mediaItems.map(m => ({ url: m.preview, type: m.type }))}
                                             editable
                                             onRemove={removeMediaItem}
+                                            stackVideoPairs
                                         />
                                     </div>
                                 )}

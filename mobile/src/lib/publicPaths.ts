@@ -17,8 +17,12 @@ const RESERVED_TOP_LEVEL_SEGMENTS = ['login', 'register', 'verify-email', 'explo
 const PUBLIC_CONTENT_PREFIXES = ['/explore', '/news', '/games'];
 
 // Shapes under the [username] catch-most segment that are public/indexable this phase.
-// Not ported from web yet: /review/[id], /status/[id] (post/review detail — Faz 3).
-const PUBLIC_USERNAME_SUFFIXES = [/^$/, /^\/games$/];
+// /status/[id] and /review/[id] (post/review detail) are public — matches web's own
+// PUBLIC_USERNAME_SUFFIXES exactly (Faz 3 decision 2). Their /quotes sub-route is
+// deliberately NOT added here: `[^/]+` only matches up to the id, not an extra segment
+// after it, so `/status/123/quotes` already falls through to the normal auth-only
+// behavior without any extra exclusion logic — same as web's middleware.ts.
+const PUBLIC_USERNAME_SUFFIXES = [/^$/, /^\/games$/, /^\/status\/[^/]+$/, /^\/review\/[^/]+$/];
 
 export function isAuthOnlyPath(pathname: string): boolean {
     return AUTH_ONLY_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));

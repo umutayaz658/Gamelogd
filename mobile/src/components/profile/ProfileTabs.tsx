@@ -89,7 +89,10 @@ export default function ProfileTabs({ username, header, bottomInset }: ProfileTa
   const tabBar = useMemo(
     () => (
       <View className="mb-6 border-b border-zinc-800">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        {/* nestedScrollEnabled — this is a FlatList ListHeaderComponent; without it,
+            Android lets the outer vertical list claim the gesture, and this horizontal
+            row never scrolls at all. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled>
           <View className="flex-row gap-6 px-4">
             {TABS.map((tab) => {
               const isActive = tab.key === activeTab;

@@ -8,18 +8,23 @@ import { useAuth } from '@/context/AuthContext';
 import { useBottomInset } from '@/context/BottomInsetContext';
 import { strings } from '@/lib/strings';
 import { FeedItem } from '@/types';
+import PostComposerForm from '@/components/composer/PostComposerForm';
 import FeedItemCard, { getFeedItemKey } from './Feed';
 import FeedSkeleton from './FeedSkeleton';
 
 // Read-only port of frontend/src/app/HomeClient.tsx's feed section (not the whole page —
-// the surrounding chrome, sidebars, PostComposer are out of scope, see Faz 1 plan).
-// Same SWR fetch, same for-you/following tabs, same loading/error/empty-following
-// states. No pagination (the backend endpoint has none either) and no "who to follow"
-// rail in the Following-empty state (that's a whole extra widget, deferred).
+// the surrounding chrome/sidebars are still out of scope, see Faz 1 plan) — PostComposer
+// itself was ALSO cut at the time (Grup E's real composer didn't exist yet), but was never
+// added back here once it did; this was a real gap in the plan, not a deliberate scope
+// cut, caught only when explicitly asked to double-check. Same SWR fetch, same for-you/
+// following tabs, same loading/error/empty-following states. No pagination (the backend
+// endpoint has none either) and no "who to follow" rail in the Following-empty state
+// (that's a whole extra widget, deferred).
 //
 // Uses FlatList (not a plain `.map()` inside a ScrollView) so only on-screen cards are
-// mounted — the tab strip and every loading/error/empty state render via
-// ListHeaderComponent/ListEmptyComponent so they still scroll together with the list.
+// mounted — the tab strip (and now the composer) render via ListHeaderComponent, loading/
+// error/empty states via ListEmptyComponent, so they all still scroll together with the
+// list.
 export default function HomeFeed() {
   const { user } = useAuth();
   const bottomInset = useBottomInset();
@@ -30,8 +35,14 @@ export default function HomeFeed() {
 
   const showList = !isLoading && !error;
   const listData = showList ? posts ?? [] : [];
+  // Mirrors web's own structure exactly: HomeClient.tsx renders PostComposer only inside
+  // <Feed>, which it reaches for every case except the loading skeleton, the error state,
+  // and (a separate branch entirely, with its own WhoToFollowRail instead) an empty
+  // Following tab — an empty For You tab still reaches <Feed> (composer + its own "no
+  // activity yet" empty state), so that one stays visible.
+  const showComposer = showList && !(activeTab === 'following' && listData.length === 0);
 
-  const header = user ? (
+  const tabsRow = user ? (
     <View className="mb-6 flex-row border-b border-zinc-800">
       <Pressable onPress={() => setActiveTab('for-you')} className="flex-1 items-center py-3">
         <Text className={`text-sm font-bold ${activeTab === 'for-you' && !error ? 'text-white' : 'text-zinc-500'}`}>
@@ -50,6 +61,17 @@ export default function HomeFeed() {
     <View className="mb-6 border-b border-zinc-800 py-3">
       <Text className="text-sm font-bold text-zinc-400">{strings.exploreFeed}</Text>
     </View>
+  );
+
+  const header = (
+    <>
+      {tabsRow}
+      {showComposer && (
+        <View className="mb-6">
+          <PostComposerForm onSuccess={() => mutate()} />
+        </View>
+      )}
+    </>
   );
 
   const empty =

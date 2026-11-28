@@ -37,6 +37,23 @@ const CONNECT_SRC = [
   .filter((v, i, arr) => v && arr.indexOf(v) === i)
   .join(' ');
 
+// No media-src directive existed before, so <video>/<audio> loads fell back to
+// default-src 'self' — silently blocking every post/review video (served from the
+// backend's own origin, e.g. localhost:8000 while the app runs on localhost:3000) and
+// the composer's own blob: preview of a not-yet-uploaded file. Mirrors CONNECT_SRC's
+// backend hosts (the only places media actually comes from) plus blob: for local previews.
+const MEDIA_SRC = [
+  "'self'",
+  'blob:',
+  API_ORIGIN,
+  'https://api.gamelogd.net',
+  'https://gamelogd-production.up.railway.app',
+  'http://localhost:8000',
+  'http://127.0.0.1:8000',
+]
+  .filter((v, i, arr) => v && arr.indexOf(v) === i)
+  .join(' ');
+
 const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(__dirname),
@@ -137,6 +154,7 @@ const nextConfig: NextConfig = {
               "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://gsi.gstatic.com https://www.googletagmanager.com; " +
               "style-src 'self' 'unsafe-inline' https://accounts.google.com https://gsi.gstatic.com https://fonts.googleapis.com; " +
               "img-src * data: blob:; " +
+              `media-src ${MEDIA_SRC}; ` +
               `connect-src ${CONNECT_SRC}; ` +
               "frame-src 'self' https://accounts.google.com; " +
               "font-src 'self' data: https://fonts.gstatic.com; " +

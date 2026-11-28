@@ -56,9 +56,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
             const { data } = await api.get<User>('/users/me/');
             setUser(data);
-            // '/' is the single entry point for Phase 1 — there is no separate '/home' to
-            // navigate to (and no cover page to show once a real session exists).
-            router.replace('/');
+            // dismissTo, not replace — '/' is already in the stack (the screen shown
+            // before Login/Register/Verify was pushed on top); replace() would leave
+            // that existing instance buried and mount a brand-new one on top of it
+            // instead of returning to it. See routeGuard.ts's own comment for the full
+            // story — this call and that hook's effect were racing, both navigating at
+            // once right as `user` updates here, and that race (not a transition or
+            // remount timing issue on its own) is what was corrupting navigation state
+            // badly enough to remount the whole app tree, producing the lingering
+            // cover-page flash. Keeping both call sites on the same dismissTo primitive
+            // makes a redundant second call a harmless no-op instead.
+            router.dismissTo('/');
         } catch (error) {
             // Mirrors frontend/src/context/AuthContext.tsx's login(): the token was already
             // valid (setToken succeeded) when this fetch failed, so letting the error
@@ -79,7 +87,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await clearToken();
         setUser(null);
         setHasContinuedAsGuest(false);
-        router.replace('/');
+        // Same reasoning as login() above — dismissTo instead of replace, and opted out
+        // of React-transition wrapping so the update isn't delayed.
+        router.dismissTo('/', { inTransition: false });
     };
 
     const updateUser = (updated: User) => setUser(updated);
