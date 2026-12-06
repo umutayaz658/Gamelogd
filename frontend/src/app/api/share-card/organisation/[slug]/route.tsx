@@ -13,6 +13,8 @@ import {
     getCardFonts,
     CARD_WIDTH,
     CARD_HEIGHT,
+    CARD_CACHE_HEADERS,
+    CARD_FALLBACK_CACHE_HEADERS,
     colors,
 } from '@/lib/share-cards/shell';
 
@@ -42,7 +44,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     if (!org) {
         return new ImageResponse(
             <FallbackCard logoSrc={logoSrc} message="This organisation isn't available" />,
-            { width: CARD_WIDTH, height: CARD_HEIGHT, fonts }
+            { width: CARD_WIDTH, height: CARD_HEIGHT, fonts, headers: CARD_FALLBACK_CACHE_HEADERS }
         );
     }
 
@@ -86,6 +88,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
                 <Footer logoSrc={logoSrc} left={<FooterText primary="Organisation in Gamelogd" color={colors.muted} />} />
             </CardShell>
         ),
-        { width: CARD_WIDTH, height: CARD_HEIGHT, fonts }
+        { width: CARD_WIDTH, height: CARD_HEIGHT, fonts, headers: CARD_CACHE_HEADERS }
     );
 }
