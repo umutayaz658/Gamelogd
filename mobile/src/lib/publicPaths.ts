@@ -12,7 +12,7 @@
 export const AUTH_ONLY_PATHS = ['/login', '/register', '/verify-email'];
 
 // Top-level static route segments that are NOT the [username] dynamic profile route.
-const RESERVED_TOP_LEVEL_SEGMENTS = ['login', 'register', 'verify-email', 'explore', 'news', 'games'];
+const RESERVED_TOP_LEVEL_SEGMENTS = ['login', 'register', 'verify-email', 'explore', 'news', 'games', 'bookmarks'];
 
 const PUBLIC_CONTENT_PREFIXES = ['/explore', '/news', '/games'];
 

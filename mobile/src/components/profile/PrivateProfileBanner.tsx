@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 import { Lock } from 'lucide-react-native';
 
-import { Image } from '@/components/ui/Image';
+import Avatar from '@/components/ui/Avatar';
 import { getImageUrl } from '@/lib/utils';
 import { strings } from '@/lib/strings';
 import { User } from '@/types';
@@ -25,7 +25,7 @@ export default function PrivateProfileBanner({ profileUser, isOwnProfile, onUpda
     <View className="mx-4 mt-6 items-center gap-5 rounded-2xl border border-zinc-800/60 bg-zinc-900/20 px-8 py-16">
       <View style={{ position: 'relative' }}>
         <View className="h-20 w-20 overflow-hidden rounded-full border-2 border-zinc-700/70 bg-zinc-800">
-          <Image source={{ uri: getImageUrl(profileUser.avatar, name) }} style={{ flex: 1, opacity: 0.6 }} contentFit="cover" />
+          <Avatar uri={getImageUrl(profileUser.avatar, name)} style={{ flex: 1, opacity: 0.6 }} />
         </View>
         {/* Explicit inline position/size rather than NativeWind's `-bottom-1 -right-1
             h-7 w-7` utilities — those weren't resolving correctly here (badge rendered

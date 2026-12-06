@@ -1,9 +1,10 @@
 import { ComponentRef, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Dimensions, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Bookmark, Check, Heart, MessageCircle, MoreHorizontal, Repeat2, Share2 } from 'lucide-react-native';
 
 import { Image } from '@/components/ui/Image';
+import Avatar from '@/components/ui/Avatar';
 import ImageViewerModal from '@/components/ui/ImageViewerModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ReportModal from '@/components/modals/ReportModal';
@@ -11,7 +12,7 @@ import { Post } from '@/types';
 import { formatCount, formatHandle, getAbsoluteDateTime, getImageUrl, getRelativeTime, getTimeRemaining, resolveAuthorDisplay } from '@/lib/utils';
 import { strings } from '@/lib/strings';
 import api from '@/lib/api';
-import { removeFeedItem, syncLikeBookmarkCaches } from '@/lib/feedSync';
+import { removeFeedItem, removeFromBookmarksCache, syncLikeBookmarkCaches } from '@/lib/feedSync';
 import { useAuth } from '@/context/AuthContext';
 import { useAuthGate } from '@/context/AuthGateContext';
 import { useToast } from '@/context/ToastContext';
@@ -138,6 +139,9 @@ export default function PostCardReadOnly({ post, showAbsoluteTimestamp, reposted
     syncLikeBookmarkCaches('post', post.id, { is_bookmarked: nextBookmarked });
     try {
       await api.post('/bookmarks/', { post: post.id });
+      // Only after the server confirms the removal — unlike the optimistic flag flip
+      // above, this one isn't reversible without re-fetching, so it waits for success.
+      if (wasBookmarked) removeFromBookmarksCache('post', post.id);
     } catch {
       setIsBookmarked(wasBookmarked);
       syncLikeBookmarkCaches('post', post.id, { is_bookmarked: wasBookmarked });
@@ -221,14 +225,19 @@ export default function PostCardReadOnly({ post, showAbsoluteTimestamp, reposted
 
   const openOverflowMenu = () => {
     overflowTriggerRef.current?.measureInWindow((x, y, width, height) => {
-      setOverflowMenuAnchor({ top: y + height + 4, right: 0 });
+      // Web's dropdown is `absolute right-0` inside a `relative` wrapper around the
+      // trigger button itself, so its right edge hugs the BUTTON's right edge, not the
+      // screen's — `right: 0` here was anchoring to the screen edge instead, since this
+      // button sits mid-row (not flush against the card's own edge like
+      // ProfileActionsRow's 3-dot, where `right: 16` happens to coincide with the edge).
+      setOverflowMenuAnchor({ top: y + height + 4, right: Dimensions.get('window').width - (x + width) });
       setOverflowMenuVisible(true);
     });
   };
 
   const openShareMenu = () => {
     shareTriggerRef.current?.measureInWindow((x, y, width, height) => {
-      setShareMenuAnchor({ top: y + height + 4, right: 0 });
+      setShareMenuAnchor({ top: y + height + 4, right: Dimensions.get('window').width - (x + width) });
       setShareMenuVisible(true);
     });
   };
@@ -348,7 +357,7 @@ export default function PostCardReadOnly({ post, showAbsoluteTimestamp, reposted
           onPress={() => router.push(`/${author.slug}` as never)}
           className="self-start"
         >
-          <Image source={{ uri: getImageUrl(author.avatar, author.name) }} className="h-10 w-10 rounded-full bg-zinc-800" />
+          <Avatar uri={getImageUrl(author.avatar, author.name)} className="h-10 w-10 rounded-full bg-zinc-800" />
         </Pressable>
 
         <View className="flex-1">
@@ -419,7 +428,7 @@ export default function PostCardReadOnly({ post, showAbsoluteTimestamp, reposted
               className="mb-3 gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950/30 p-3.5"
             >
               <View className="flex-row items-center gap-2">
-                <Image source={{ uri: getImageUrl(quotedAuthor.avatar, quotedAuthor.name) }} className="h-8 w-8 rounded-full bg-zinc-800" />
+                <Avatar uri={getImageUrl(quotedAuthor.avatar, quotedAuthor.name)} className="h-8 w-8 rounded-full bg-zinc-800" />
                 <View className="flex-shrink flex-row flex-wrap items-center gap-1.5">
                   <Text className="text-sm font-bold text-white">{quotedAuthor.name}</Text>
                   {quotedAuthor.type === 'user' && (
@@ -449,8 +458,8 @@ export default function PostCardReadOnly({ post, showAbsoluteTimestamp, reposted
               className="mb-3 gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950/30 p-3.5"
             >
               <View className="flex-row items-center gap-2">
-                <Image
-                  source={{ uri: getImageUrl(post.repost_review_details.user.avatar, post.repost_review_details.user.username) }}
+                <Avatar
+                  uri={getImageUrl(post.repost_review_details.user.avatar, post.repost_review_details.user.username)}
                   className="h-8 w-8 rounded-full bg-zinc-800"
                 />
                 <View className="flex-shrink flex-row flex-wrap items-center gap-1.5">

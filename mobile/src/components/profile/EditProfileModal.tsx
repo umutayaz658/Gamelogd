@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 
 import { Image } from '@/components/ui/Image';
+import Avatar from '@/components/ui/Avatar';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -197,7 +198,7 @@ export default function EditProfileModal({ visible, onClose, user, onUpdate }: E
           <View className="-mt-14 px-4 pb-4">
             <View className="relative h-28 w-28">
               <Pressable onPress={() => pickImage('avatar')} className="h-28 w-28 overflow-hidden rounded-full border-4 border-black bg-zinc-900">
-                <Image source={{ uri: avatarPreview || getImageUrl(null, user.username) }} style={{ flex: 1 }} contentFit="cover" />
+                <Avatar uri={avatarPreview || getImageUrl(null, user.username)} style={{ flex: 1 }} />
                 <View className="absolute inset-0 items-center justify-center bg-black/25">
                   <Camera size={22} color="#ffffff" />
                 </View>

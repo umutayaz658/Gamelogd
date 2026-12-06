@@ -54,6 +54,17 @@ export interface Game {
     genres?: string[];
 }
 
+// GET /games/global-search/ result shapes — TopHeader's search overlay (Faz 4 Grup B).
+// Distinct from plain game search (useGameSearch.ts): this endpoint also returns IGDB
+// companies, tagged so the two can render/link differently in the same result list.
+export interface SearchCompany {
+    id: number;
+    name: string;
+    logo: string | null;
+}
+
+export type GlobalSearchResult = (Game & { result_type: 'game' }) | (SearchCompany & { result_type: 'company' });
+
 export interface GameDetail extends Game {
     summary?: string;
     description?: string;
@@ -189,3 +200,35 @@ export interface News {
 }
 
 export type FeedItem = Post | Review | News;
+
+// Minimal shapes — only what a search-result row or notification row needs to render
+// and link out to (id/name/logo/slug/status). The full profile shapes (members, links,
+// followers, tech stack, ...) arrive with Faz 6's read-only org/project profile screens;
+// porting them now would just be dead, unused fields.
+export interface Organisation {
+    id: number;
+    name: string;
+    slug: string;
+    logo: string | null;
+}
+
+export interface Project {
+    id: number;
+    title: string;
+    logo: string | null;
+    status: 'in_dev' | 'alpha' | 'beta' | 'released';
+}
+
+export interface Notification {
+    id: number;
+    actor: User;
+    verb: string;
+    notification_type?: string;
+    actor_count?: number;
+    recent_actors?: User[];
+    target_type?: string;
+    target_id?: number;
+    is_read: boolean;
+    created_at: string;
+    target_url?: string | null;
+}

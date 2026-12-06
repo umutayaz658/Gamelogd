@@ -8,9 +8,9 @@ const HASHTAG_REGEX = /(#[a-zA-Z0-9_]+)/g;
 const MENTION_REGEX = /(@[a-zA-Z0-9_-]+)/g;
 
 // Port of frontend/src/components/PostCard.tsx's renderContentWithLinks — same emerald
-// coloring for links/hashtags/mentions. Faz 3 decision 4: mention/URL are now wired to
-// real navigation, hashtag stays inert (no `/explore?hashtag=` target exists on mobile
-// yet — that's Faz 4). Each is a <Text onPress>, not wrapped in a Pressable — RN's touch
+// coloring for links/hashtags/mentions. Faz 3 decision 4 deferred hashtag taps to Faz 4,
+// since `/explore` had no real content yet — now wired, same as mention/URL. Each is a
+// <Text onPress>, not wrapped in a Pressable — RN's touch
 // responder resolves to the innermost handler on its own (unlike web's DOM bubbling,
 // which is why web's version needs explicit e.stopPropagation()), so this doesn't also
 // trigger the card-wide Pressable's own onPress (Faz 3 decision 3).
@@ -35,8 +35,13 @@ export function renderContentWithHighlights(content: string | undefined) {
     const hashtagParts = urlPart.split(HASHTAG_REGEX);
     return hashtagParts.map((hashtagPart, hashtagIndex) => {
       if (hashtagPart.match(HASHTAG_REGEX)) {
+        const tag = hashtagPart.slice(1);
         return (
-          <Text key={`tag-${urlIndex}-${hashtagIndex}`} className="font-bold text-emerald-500">
+          <Text
+            key={`tag-${urlIndex}-${hashtagIndex}`}
+            onPress={() => router.navigate({ pathname: '/explore', params: { hashtag: tag } } as never)}
+            className="font-bold text-emerald-500"
+          >
             {hashtagPart}
           </Text>
         );

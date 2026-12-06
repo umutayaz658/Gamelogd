@@ -239,7 +239,24 @@ export default function GameLibraryScreen() {
           out explicitly. */}
       <View className="mb-8 px-4 pt-6">
         <View className="mb-2 flex-row items-center gap-3">
-          <Pressable onPress={() => router.push(`/${username}` as never)} hitSlop={8} className="-ml-2 rounded-full p-2">
+          {/* back(), not push(username) — this screen used to be reached only FROM the
+              profile screen, already sitting right below it on the stack, so push() was
+              creating a brand-new Profile instance on top of the existing one instead of
+              popping back to it (the actual cause of profile losing its scroll position —
+              a fresh instance always starts at the top — and of the return feeling
+              delayed: a full remount + fresh fetch instead of an instant pop to an
+              already-rendered screen). That's no longer the only path here, though — a
+              steam-sync system notification also pushes straight to this screen (Faz 4,
+              lib/notifications.ts's getSystemTargetUrl) with Notifications underneath,
+              not Profile; back() there pops to Notifications, which is still a normal/
+              expected "return to where I came from", not a dead end. canGoBack() guards
+              the one case that WAS a dead end: a cold-start deep link where this screen
+              is the stack root and there's nothing to pop to at all. */}
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace(`/${username}`))}
+            hitSlop={8}
+            className="-ml-2 rounded-full p-2"
+          >
             <ArrowLeft size={20} color="#a1a1aa" />
           </Pressable>
           <Text numberOfLines={1} className="flex-1 text-2xl font-bold text-white">
@@ -255,7 +272,7 @@ export default function GameLibraryScreen() {
         </View>
       </View>
 
-      <View className="mb-6 rounded-xl border border-zinc-800 bg-zinc-950/80 p-4">
+      <View className="mx-4 mb-6 rounded-xl border border-zinc-800 bg-zinc-950/80 p-4">
         {/* nestedScrollEnabled — this is a FlatList ListHeaderComponent; without it,
             Android lets the outer vertical list claim the gesture, and this horizontal
             row never scrolls at all. */}

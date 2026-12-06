@@ -118,8 +118,10 @@ export default function ProfileClient({ username }: { username: string }) {
     const bioRef = useRef<HTMLParagraphElement>(null);
     const gameDnaContentRef = useRef<HTMLDivElement>(null);
 
-    // Twitter-style full-size avatar/cover viewer
-    const [viewerImage, setViewerImage] = useState<string | null>(null);
+    // Twitter-style full-size avatar/cover viewer. `square` distinguishes an avatar zoom
+    // (always one fixed, consistent scale — see ImageModal.tsx's own comment) from a
+    // cover-photo zoom (keeps the existing natural-size behavior; cover photos aren't square).
+    const [viewerImage, setViewerImage] = useState<{ uri: string; square?: boolean } | null>(null);
 
     const isOwnProfile = currentUser?.username?.toLowerCase() === username?.toLowerCase();
 
@@ -346,7 +348,15 @@ export default function ProfileClient({ username }: { username: string }) {
             }
         };
         fetchUserFeed();
-    }, [username, profileUser, currentUser?.username]);
+        // Deliberately NOT the whole `profileUser` object — only the two fields this
+        // effect's own `canFetch` check actually reads. `setProfileUser(...)` runs on
+        // every unrelated profile update too (Steam privacy toggle, follow/unfollow,
+        // edit profile, block/mute...), always with a brand-new object reference even
+        // when neither of these two fields changed; depending on the whole object was
+        // re-running this fetch (and visibly re-rendering the whole feed) on every one of
+        // those, not just on the ones that actually affect whether this user CAN fetch.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [username, profileUser?.settings?.privateProfile, profileUser?.is_following, currentUser?.username]);
 
     // Fetch Game DNA - only when authorized to view content
     const fetchGameDNA = useCallback(() => {
@@ -658,7 +668,7 @@ export default function ProfileClient({ username }: { username: string }) {
                         <img
                             src={displayUser.cover}
                             alt="Cover"
-                            onClick={() => setViewerImage(displayUser.cover)}
+                            onClick={() => setViewerImage(displayUser.cover ? { uri: displayUser.cover } : null)}
                             className="w-full h-full object-cover cursor-pointer"
                         />
                     )}
@@ -673,7 +683,7 @@ export default function ProfileClient({ username }: { username: string }) {
                                 <img
                                     src={displayUser.avatar}
                                     alt={displayUser.name}
-                                    onClick={() => setViewerImage(displayUser.avatar)}
+                                    onClick={() => setViewerImage(displayUser.avatar ? { uri: displayUser.avatar, square: true } : null)}
                                     className="w-full h-full object-cover cursor-pointer"
                                 />
                             </div>
@@ -1167,13 +1177,27 @@ export default function ProfileClient({ username }: { username: string }) {
                         )}
 
                         {/* Mobile Currently Playing — compact chip, same height as the closed Game DNA
-                            accordion below regardless of state, so the header rhythm stays consistent */}
+                            accordion below regardless of state, so the header rhythm stays consistent.
+                            The owner-only privacy toggle was only ever wired into the desktop sidebar's
+                            bigger card below (same steamStatus/isSteamPrivate state, just never rendered
+                            here) — an oversight, not an intentional mobile omission, so it's added to
+                            each of this chip's three states rather than left mobile-only inaccessible. */}
                         {canViewContent && (
                             <div className="lg:hidden mb-3">
                                 {isSteamStatusLoading ? (
                                     <div className="h-16 flex items-center gap-3 bg-zinc-900 rounded-2xl border border-zinc-800 px-4">
                                         <Loader2 className="h-4 w-4 text-emerald-500 animate-spin" />
-                                        <span className="text-xs text-zinc-500 font-semibold">{t('currentlyPlaying')}</span>
+                                        <span className="text-xs text-zinc-500 font-semibold flex-1">{t('currentlyPlaying')}</span>
+                                        {isOwnProfile && profileUser?.steam_id && (
+                                            <button
+                                                onClick={toggleSteamPrivacy}
+                                                disabled={isUpdatingPrivacy}
+                                                className="p-1.5 rounded-lg text-zinc-500 hover:text-white transition-colors flex-shrink-0 cursor-pointer"
+                                                title={isSteamPrivate ? t('private') : t('public')}
+                                            >
+                                                {isSteamPrivate ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4 text-emerald-500" />}
+                                            </button>
+                                        )}
                                     </div>
                                 ) : steamStatus && steamStatus.is_playing ? (
                                     <div className="h-16 flex items-center gap-3 bg-zinc-900 rounded-2xl border border-zinc-800 pl-4 pr-2">
@@ -1181,6 +1205,16 @@ export default function ProfileClient({ username }: { username: string }) {
                                         <p className="text-sm font-bold text-white truncate flex-1 min-w-0">
                                             {t('playing')} {steamStatus.game_title}
                                         </p>
+                                        {isOwnProfile && profileUser?.steam_id && (
+                                            <button
+                                                onClick={toggleSteamPrivacy}
+                                                disabled={isUpdatingPrivacy}
+                                                className="p-1.5 rounded-lg text-zinc-500 hover:text-white transition-colors flex-shrink-0 cursor-pointer"
+                                                title={isSteamPrivate ? t('private') : t('public')}
+                                            >
+                                                {isSteamPrivate ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4 text-emerald-500" />}
+                                            </button>
+                                        )}
                                         <div className="h-12 w-12 rounded-lg overflow-hidden flex-shrink-0">
                                             <img
                                                 src={steamStatus.cover_image || "https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=2071&auto=format&fit=crop"}
@@ -1197,6 +1231,16 @@ export default function ProfileClient({ username }: { username: string }) {
                                             <Link href="/settings?tab=connected" className="text-[11px] text-emerald-500 hover:underline font-semibold ml-auto flex-shrink-0">
                                                 {t('connectSteamAccount')}
                                             </Link>
+                                        )}
+                                        {isOwnProfile && profileUser?.steam_id && (
+                                            <button
+                                                onClick={toggleSteamPrivacy}
+                                                disabled={isUpdatingPrivacy}
+                                                className="ml-auto p-1.5 rounded-lg text-zinc-500 hover:text-white transition-colors flex-shrink-0 cursor-pointer"
+                                                title={isSteamPrivate ? t('private') : t('public')}
+                                            >
+                                                {isSteamPrivate ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4 text-emerald-500" />}
+                                            </button>
                                         )}
                                     </div>
                                 )}
@@ -1586,7 +1630,8 @@ export default function ProfileClient({ username }: { username: string }) {
             <ImageModal
                 isOpen={!!viewerImage}
                 onClose={() => setViewerImage(null)}
-                images={viewerImage ? [viewerImage] : []}
+                images={viewerImage ? [viewerImage.uri] : []}
+                square={viewerImage?.square}
             />
         </div >
     );

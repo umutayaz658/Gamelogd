@@ -46,6 +46,15 @@ export function getImageUrl(path: string | null | undefined, name?: string): str
     const resolved = getMediaUrl(path);
     if (resolved) return resolved;
     if (name) {
+        // Byte-identical to web's own URL (frontend/src/lib/utils.ts) on purpose — ui-
+        // avatars.com's "random" background isn't a deterministic hash of `name`, it's
+        // assigned once per exact URL and cached from then on. A `&format=png` variant of
+        // this same URL is a DIFFERENT cache entry and gets its own independent random
+        // color — tried that, it just made mobile consistently wrong in a different way.
+        // The only way to guarantee the same color as web is to render this exact SVG
+        // response, not a re-requested one — see components/ui/Avatar.tsx, which fetches
+        // and renders this URL with react-native-svg instead of degrading it to a raster
+        // format RN's Image can decode.
         return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random&color=fff`;
     }
     return 'https://placehold.co/400x600?text=No+Image';

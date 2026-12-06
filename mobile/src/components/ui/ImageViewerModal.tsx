@@ -1,16 +1,27 @@
 import { useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { SvgUri } from 'react-native-svg';
 import { ChevronLeft, ChevronRight, RotateCw, X, ZoomIn, ZoomOut } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Image } from '@/components/ui/Image';
+import { isUiAvatarsFallback } from '@/components/ui/Avatar';
 
 interface ImageViewerModalProps {
   visible: boolean;
   onClose: () => void;
   images: string[];
   initialIndex?: number;
+  /** Profile-avatar zooms (ProfileHeader's tapped avatar) always open at one fixed,
+   * consistent square scale that fills the available width — regardless of the avatar's
+   * own natural pixel size, and whether it's a real photo or the ui-avatars initials
+   * fallback. The user explicitly asked for one standard here instead of web's own
+   * inconsistent per-type sizing (anonymous fallback opens small, a real photo opens at
+   * roughly half width) — a deliberate Kural 1 departure, not an oversight. Skips the
+   * natural-size-dependent contain-fit letterboxing entirely (see `displaySize` below);
+   * post media (multiple images, arbitrary aspect ratios) keeps that letterboxing as-is. */
+  square?: boolean;
 }
 
 // Full port of the image-viewer half of frontend/src/components/modals/ImageModal.tsx
@@ -22,7 +33,7 @@ interface ImageViewerModalProps {
 // not a simplification. Reanimated shared values (not React state) drive the transform
 // so each button press animates smoothly, same convention as MobileTabBar's drawer/
 // FeedSkeleton's pulse elsewhere in this codebase.
-export default function ImageViewerModal({ visible, onClose, images, initialIndex = 0 }: ImageViewerModalProps) {
+export default function ImageViewerModal({ visible, onClose, images, initialIndex = 0, square }: ImageViewerModalProps) {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const zoom = useSharedValue(1);
   const rotation = useSharedValue(0);
@@ -34,7 +45,8 @@ export default function ImageViewerModal({ visible, onClose, images, initialInde
   // letting a tap on the letterboxed empty space around it close the modal normally),
   // getting the same result here means measuring the real contain-fit box ourselves —
   // the available area (onLayout) and the picture's natural dimensions (onLoad) — and
-  // only sizing the non-closing tap target to that, not the full container.
+  // only sizing the non-closing tap target to that, not the full container. Not used at
+  // all in `square` mode (see `displaySize` below), which never depends on natural size.
   const [containerSize, setContainerSize] = useState<{ width: number; height: number } | null>(null);
   const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null);
 
@@ -57,7 +69,12 @@ export default function ImageViewerModal({ visible, onClose, images, initialInde
   }
 
   let displaySize: { width: number; height: number } | null = null;
-  if (containerSize && naturalSize) {
+  if (square) {
+    if (containerSize) {
+      const side = Math.min(containerSize.width, containerSize.height);
+      displaySize = { width: side, height: side };
+    }
+  } else if (containerSize && naturalSize) {
     const scale = Math.min(containerSize.width / naturalSize.width, containerSize.height / naturalSize.height, 1);
     displaySize = { width: naturalSize.width * scale, height: naturalSize.height * scale };
   }
@@ -136,12 +153,22 @@ export default function ImageViewerModal({ visible, onClose, images, initialInde
                 container so there's nothing BELOW it left unhandled in the meantime. */}
             <Pressable onPress={() => {}} style={displaySize ?? { flex: 1, width: '100%' }}>
               <Animated.View style={[{ flex: 1 }, animatedImageStyle]}>
-                <Image
-                  source={{ uri: images[currentIndex] }}
-                  style={{ flex: 1 }}
-                  contentFit="contain"
-                  onLoad={(e) => setNaturalSize({ width: e.source.width, height: e.source.height })}
-                />
+                {/* expo-image has no remote-SVG decoder (garbles/mis-colors/mis-aligns it
+                    instead of erroring) — same issue Avatar.tsx works around for feed/
+                    profile avatars, needed here too since this viewer is also how
+                    ProfileHeader opens a tapped avatar at full size. */}
+                {isUiAvatarsFallback(images[currentIndex]) ? (
+                  <SvgUri uri={images[currentIndex]} width="100%" height="100%" />
+                ) : (
+                  <Image
+                    source={{ uri: images[currentIndex] }}
+                    style={{ flex: 1 }}
+                    contentFit={square ? 'cover' : 'contain'}
+                    onLoad={(e) => {
+                      if (!square) setNaturalSize({ width: e.source.width, height: e.source.height });
+                    }}
+                  />
+                )}
               </Animated.View>
             </Pressable>
           </View>

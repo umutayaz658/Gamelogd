@@ -12,9 +12,16 @@ interface ImageModalProps {
     images: string[];
     initialIndex?: number;
     post?: Post;
+    /** Profile-avatar zooms always open at one fixed, consistent square scale that fills
+     * the available width — regardless of the avatar's own natural pixel size, and
+     * whether it's a real photo or the ui-avatars initials fallback (whose SVG declares
+     * a tiny 64x64 intrinsic size, so plain `object-contain` rendered it far smaller than
+     * a real photo would be). Cover-photo zooms and post media keep the existing natural-
+     * size `object-contain` behavior — only avatars get this fixed square treatment. */
+    square?: boolean;
 }
 
-export default function ImageModal({ isOpen, onClose, images, initialIndex = 0, post }: ImageModalProps) {
+export default function ImageModal({ isOpen, onClose, images, initialIndex = 0, post, square }: ImageModalProps) {
     const { t } = useTranslation();
     const [currentIndex, setCurrentIndex] = useState(initialIndex);
     const [zoom, setZoom] = useState(1);
@@ -203,9 +210,19 @@ export default function ImageModal({ isOpen, onClose, images, initialIndex = 0, 
                         alt="Post media expanded view"
                         style={{
                             transform: `scale(${zoom}) rotate(${rotation}deg)`,
-                            transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
+                            transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                            // Square mode: a fixed box (the smaller of 85vw/85vh, same cap the
+                            // non-square path already uses) instead of sizing off the image's
+                            // own intrinsic dimensions — otherwise ui-avatars.com's fallback SVG
+                            // (a tiny declared 64x64 intrinsic size) renders far smaller than a
+                            // real photo would, which is what made avatar zooms inconsistent.
+                            ...(square ? { width: 'min(85vw, 85vh)', height: 'min(85vw, 85vh)' } : {}),
                         }}
-                        className="max-w-full max-h-full object-contain rounded shadow-2xl pointer-events-auto cursor-default"
+                        className={
+                            square
+                                ? 'object-cover rounded shadow-2xl pointer-events-auto cursor-default'
+                                : 'max-w-full max-h-full object-contain rounded shadow-2xl pointer-events-auto cursor-default'
+                        }
                         onClick={(e) => e.stopPropagation()} // Clicking on the image itself does not close the modal
                     />
                 </div>

@@ -4,6 +4,7 @@ import { X } from 'lucide-react-native';
 import { mutate } from 'swr';
 
 import { Image } from '@/components/ui/Image';
+import Avatar from '@/components/ui/Avatar';
 import { useReplyModal } from '@/context/ReplyModalContext';
 import { strings } from '@/lib/strings';
 import { formatHandle, getImageUrl, getRelativeTime, resolveAuthorDisplay } from '@/lib/utils';
@@ -146,7 +147,7 @@ export default function ReplyQuoteModal() {
               mode === 'quote' ? (
                 <View className="gap-2 rounded-xl border border-zinc-800 bg-zinc-950/45 p-3">
                   <View className="flex-row flex-wrap items-center gap-2">
-                    <Image source={{ uri: getImageUrl(quotedAvatar, quotedDisplayName) }} className="h-5 w-5 rounded-full bg-zinc-800" />
+                    <Avatar uri={getImageUrl(quotedAvatar, quotedDisplayName)} className="h-5 w-5 rounded-full bg-zinc-800" />
                     <Text className="text-xs font-bold text-white">{quotedDisplayName}</Text>
                     {(!quotedAuthor || quotedAuthor.type === 'user') && (
                       <Text className="text-xs text-zinc-500">{formatHandle(activeItem.user.username.toLowerCase())}</Text>

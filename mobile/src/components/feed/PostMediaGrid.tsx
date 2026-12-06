@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View, ViewStyle } from 'react-native';
+import { useIsFocused } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Play, X } from 'lucide-react-native';
 
@@ -74,6 +75,27 @@ function VideoCell({
   // main posts, plus quoted-post video embeds — each with its own VideoCell).
   const player = useVideoPlayer(hasStarted ? uri : null);
 
+  // Pushed screens stay mounted underneath whatever's on top of the stack (this app's
+  // nav shell never tears them down on navigate, see (tabs)/_layout.tsx's own comment on
+  // why) — so without this, a playing video just keeps running, audio included, after
+  // the user navigates to a completely different screen. isFocused (false once another
+  // screen covers this one) is what unmounting would have given us for free elsewhere.
+  const isFocused = useIsFocused();
+  useEffect(() => {
+    if (!isFocused) player.pause();
+  }, [isFocused, player]);
+
+  // Not called directly from the play-button's onPress: `player` there is still this
+  // render's player, built from `useVideoPlayer(hasStarted ? uri : null)` while
+  // `hasStarted` was still false — i.e. a player with no source attached yet, since the
+  // source only actually attaches via the hook's own effect (the `replaceAsync` call
+  // referenced above) once a render has happened with `hasStarted` true. Calling
+  // `.play()` here instead, in an effect keyed on `hasStarted`, guarantees it only fires
+  // on/after the render where the real `uri` was already passed in.
+  useEffect(() => {
+    if (hasStarted) player.play();
+  }, [hasStarted, player]);
+
   return (
     <View style={style} className="relative bg-black">
       <VideoView
@@ -86,10 +108,7 @@ function VideoCell({
 
       {!hasStarted && (
         <Pressable
-          onPress={() => {
-            setHasStarted(true);
-            player.play();
-          }}
+          onPress={() => setHasStarted(true)}
           className="absolute inset-0 items-center justify-center bg-black/20"
         >
           <View className="h-12 w-12 items-center justify-center rounded-full bg-black/60">

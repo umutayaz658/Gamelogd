@@ -21,6 +21,15 @@ const api = axios.create({
     baseURL: configuredApiUrl || 'http://127.0.0.1:8000/api',
     headers: {
         'Content-Type': 'application/json',
+        // Tells the backend this request is from the mobile app, not a browser — lets it
+        // skip ever setting the httpOnly auth_token cookie for us (see backend/api/
+        // authentication.py's set_auth_cookie): we never read/send that cookie anyway,
+        // but React Native's native HTTP stack (OkHttp/NSURLSession) persists and replays
+        // any Set-Cookie header it's ever received regardless, which was previously
+        // tripping CookieTokenAuthentication's CSRF check on a later login attempt. A
+        // forged cross-site browser request can't add this header itself (that would
+        // require JS already running on gamelogd.net), so the backend trusts it.
+        'X-Client-Platform': 'mobile',
     },
     timeout: 20000,
 });

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Dimensions, Modal, Pressable, Text, View } from 'react-native';
-import { LogOut } from 'lucide-react-native';
+import { Bookmark, LogOut, User } from 'lucide-react-native';
+import { router } from 'expo-router';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { useAuth } from '@/context/AuthContext';
 import { getImageUrl } from '@/lib/utils';
 import { strings } from '@/lib/strings';
-import { Image } from '@/components/ui/Image';
+import Avatar from '@/components/ui/Avatar';
 
 const ANIMATION_DURATION = 300;
 const PANEL_WIDTH = Math.min(Dimensions.get('window').width * 0.8, 320);
@@ -17,11 +18,11 @@ interface AccountDrawerProps {
 }
 
 // Mirrors frontend/src/components/MobileSidebarDrawer.tsx's visual language (left slide,
-// 80%-width-capped-at-320px panel, dark backdrop) but cut down per Faz 1 plan decision
-// 7: only the account header (non-interactive — no Profile screen to link to yet) and a
-// working Logout button. The shared LeftSidebarContent menu (Explore/Notifications/
-// Messages/Bookmarks/Settings/Log Game) is skipped — those destinations either already
-// exist as tabs or don't have a screen yet.
+// 80%-width-capped-at-320px panel, dark backdrop) but cut down per Faz 1 plan decision 7,
+// since most of LeftSidebarContent's menu (Explore/Notifications/Messages) already exist
+// as their own bottom tabs. Bookmarks + View Profile rows were added in Faz 4 Grup E —
+// the Faz 2 plan called for the profile row back then and it was never actually added
+// (caught only now); Settings/Log Game still have no screen yet, so they stay out.
 export default function AccountDrawer({ visible, onClose }: AccountDrawerProps) {
   const { user, logout } = useAuth();
   const [isMounted, setIsMounted] = useState(visible);
@@ -56,6 +57,16 @@ export default function AccountDrawer({ visible, onClose }: AccountDrawerProps) 
     logout();
   };
 
+  const handleViewProfile = () => {
+    onClose();
+    router.push(`/${user.username}` as never);
+  };
+
+  const handleBookmarks = () => {
+    onClose();
+    router.push('/bookmarks' as never);
+  };
+
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose}>
       <View style={{ flex: 1 }}>
@@ -71,8 +82,8 @@ export default function AccountDrawer({ visible, onClose }: AccountDrawerProps) 
           className="border-r border-zinc-800 bg-zinc-950"
         >
           <View className="flex-row items-center gap-3 border-b border-zinc-800 p-4">
-            <Image
-              source={{ uri: getImageUrl(user.avatar, user.real_name || user.username) }}
+            <Avatar
+              uri={getImageUrl(user.avatar, user.real_name || user.username)}
               className="h-11 w-11 rounded-full bg-zinc-700"
             />
             <View className="flex-shrink">
@@ -85,7 +96,16 @@ export default function AccountDrawer({ visible, onClose }: AccountDrawerProps) 
             </View>
           </View>
 
-          <View className="flex-1" />
+          <View className="flex-1 p-2">
+            <Pressable onPress={handleBookmarks} className="flex-row items-center gap-4 rounded-xl px-4 py-3">
+              <Bookmark size={20} color="#a1a1aa" />
+              <Text className="text-base font-medium text-zinc-400">{strings.bookmarks}</Text>
+            </Pressable>
+            <Pressable onPress={handleViewProfile} className="flex-row items-center gap-4 rounded-xl px-4 py-3">
+              <User size={20} color="#a1a1aa" />
+              <Text className="text-base font-medium text-zinc-400">{strings.viewProfile}</Text>
+            </Pressable>
+          </View>
 
           <Pressable
             onPress={handleLogout}
