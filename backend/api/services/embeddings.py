@@ -13,9 +13,21 @@ POST_CATEGORY_KEYWORDS in categorize.py) if the model can't be loaded
 never breaks because of this.
 """
 import logging
+import os
 import threading
 
 import numpy as np
+
+# classify_review_async/classify_post_async each spawn a fresh threading.Thread per
+# review/post, and _get_model() lazily imports sentence_transformers/transformers on
+# first use. Without this, HuggingFace's Rust tokenizer spins up its internal Rayon
+# thread pool the first time it's called from a given OS thread — since every post/review
+# runs in a brand-new thread, this silently accumulated one native thread pool per
+# classification call, invisible to Python's own threading.enumerate()/py-spy (confirmed
+# live: /proc showed 113 OS threads on the daphne process while py-spy only saw 11 Python
+# threads) and never reclaimed. Must be set before sentence_transformers/transformers is
+# ever imported.
+os.environ.setdefault('TOKENIZERS_PARALLELISM', 'false')
 
 logger = logging.getLogger(__name__)
 
