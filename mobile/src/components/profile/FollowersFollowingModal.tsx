@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, Modal, Pressable, Text, TextInput, View } 
 import { router } from 'expo-router';
 import { MoreHorizontal, Search, UserMinus, X } from 'lucide-react-native';
 
-import { Image } from '@/components/ui/Image';
+import Avatar from '@/components/ui/Avatar';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import FollowButton from './FollowButton';
 import api, { unwrapList } from '@/lib/api';
@@ -192,7 +192,7 @@ export default function FollowersFollowingModal({ visible, onClose, username, in
                   <View className="flex-row items-center justify-between rounded-xl p-2.5">
                     <Pressable onPress={() => goToProfile(item.username)} className="flex-1 flex-row items-center gap-3">
                       <View className="h-10 w-10 overflow-hidden rounded-full border border-zinc-700/50 bg-zinc-800">
-                        <Image source={{ uri: getImageUrl(item.avatar, item.username) }} style={{ flex: 1 }} contentFit="cover" />
+                        <Avatar uri={getImageUrl(item.avatar, item.username)} style={{ flex: 1 }} />
                       </View>
                       <View className="flex-1">
                         <Text numberOfLines={1} className="text-sm font-bold text-white">

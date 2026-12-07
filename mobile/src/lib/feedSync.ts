@@ -9,13 +9,20 @@ interface SyncableFields {
   reposts_count?: number;
 }
 
-function isReviewShaped(item: unknown): boolean {
-  return !!item && typeof item === 'object' && 'game' in item && 'rating' in item;
+// Mirrors Feed.tsx's own isReview/isNews discrimination exactly (same 'game'/'link'
+// shape checks) — a plain 'review'-shaped check alone can't tell a Post from a News item
+// apart (both are simply "not review-shaped"), and Post/News ids come from independent
+// auto-increment sequences, so a Post and a News row can legitimately share the same id.
+// Every caller below needs the full 3-way split, not just "is/isn't a review".
+function itemKind(item: object): 'post' | 'review' | 'news' {
+  if ('game' in item && 'rating' in item) return 'review';
+  if ('link' in item) return 'news';
+  return 'post';
 }
 
 function patchIfMatch(item: unknown, kind: 'post' | 'review', id: number, patch: SyncableFields): unknown {
   if (!item || typeof item !== 'object') return item;
-  if ((item as { id?: number }).id === id && isReviewShaped(item) === (kind === 'review')) {
+  if ((item as { id?: number }).id === id && itemKind(item) === kind) {
     return { ...item, ...patch };
   }
   return item;
@@ -95,7 +102,32 @@ export function removeFeedItem(kind: 'post' | 'review', id: number): void {
       if (!Array.isArray(data)) return data;
       const next = data.filter((item) => {
         if (!item || typeof item !== 'object') return true;
-        return !((item as { id?: number }).id === id && isReviewShaped(item) === (kind === 'review'));
+        return !((item as { id?: number }).id === id && itemKind(item) === kind);
+      });
+      return next.length !== data.length ? next : data;
+    },
+    { revalidate: false }
+  );
+}
+
+/**
+ * Unbookmarking a post/review from inside the Bookmarks screen itself (bookmarks.tsx)
+ * otherwise leaves it sitting in that list until the screen is remounted/refetched —
+ * unlike every other list (home feed, profile tabs, ...), which only ever shows a
+ * bookmark's current is_bookmarked flag, the Bookmarks screen's entire reason for
+ * existing is "items with is_bookmarked === true", so a stale flag there isn't just
+ * invisible staleness, it's a visibly wrong list. Scoped to the one SWR key the
+ * Bookmarks screen uses (see bookmarks.tsx) rather than the broad per-string-key sweep
+ * syncLikeBookmarkCaches/removeFeedItem do — nowhere else should lose this entry.
+ */
+export function removeFromBookmarksCache(kind: 'post' | 'review', id: number): void {
+  mutate(
+    '/bookmarks/',
+    (data: unknown) => {
+      if (!Array.isArray(data)) return data;
+      const next = data.filter((item) => {
+        if (!item || typeof item !== 'object') return true;
+        return !((item as { id?: number }).id === id && itemKind(item) === kind);
       });
       return next.length !== data.length ? next : data;
     },

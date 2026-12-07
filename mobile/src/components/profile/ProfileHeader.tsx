@@ -5,6 +5,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { Image } from '@/components/ui/Image';
+import Avatar from '@/components/ui/Avatar';
 import ImageViewerModal from '@/components/ui/ImageViewerModal';
 import ProfileActionsRow from './ProfileActionsRow';
 import { getImageUrl, sanitizeUrl } from '@/lib/utils';
@@ -60,7 +61,10 @@ function formatBirthDate(birthDate: string | undefined): string | null {
 // row. Social links row and Follow/Message/overflow-menu actions are later steps.
 export default function ProfileHeader({ profileUser, isOwnProfile, onUpdate, onRefetch }: ProfileHeaderProps) {
   const [bioExpanded, setBioExpanded] = useState(false);
-  const [viewerUri, setViewerUri] = useState<string | null>(null);
+  // `square` distinguishes an avatar zoom (always one fixed, consistent scale — see
+  // ImageViewerModal.tsx's own comment) from a cover-photo zoom (keeps the existing
+  // natural-size letterboxing, cover photos aren't square).
+  const [viewer, setViewer] = useState<{ uri: string; square?: boolean } | null>(null);
 
   const name = profileUser.real_name || profileUser.username;
   const handle = `@${profileUser.username.toLowerCase()}`;
@@ -74,7 +78,7 @@ export default function ProfileHeader({ profileUser, isOwnProfile, onUpdate, onR
 
   return (
     <View>
-      <Pressable disabled={!coverUrl} onPress={() => setViewerUri(coverUrl)} className="h-40 w-full bg-zinc-950">
+      <Pressable disabled={!coverUrl} onPress={() => setViewer(coverUrl ? { uri: coverUrl } : null)} className="h-40 w-full bg-zinc-950">
         {!!coverUrl && <Image source={{ uri: coverUrl }} style={{ flex: 1 }} contentFit="cover" />}
         {/* Mirrors web's `bg-gradient-to-t from-zinc-950 via-transparent to-transparent`
             overlay — fades the cover into the page background so the avatar/name area
@@ -93,9 +97,9 @@ export default function ProfileHeader({ profileUser, isOwnProfile, onUpdate, onR
         {/* Web's mobile header is a `flex-col items-end` container — the Profile Info
             block is `w-full` so items-end has no visible effect there, but it right-
             aligns the avatar circle itself (self-end here is the RN equivalent). */}
-        <Pressable onPress={() => setViewerUri(avatarUrl)} className="-mt-10 self-end">
+        <Pressable onPress={() => setViewer({ uri: avatarUrl, square: true })} className="-mt-10 self-end">
           <View className="h-20 w-20 overflow-hidden rounded-full border-4 border-zinc-950 bg-zinc-900">
-            <Image source={{ uri: avatarUrl }} style={{ flex: 1 }} contentFit="cover" />
+            <Avatar uri={avatarUrl} style={{ flex: 1 }} />
           </View>
         </Pressable>
 
@@ -169,7 +173,12 @@ export default function ProfileHeader({ profileUser, isOwnProfile, onUpdate, onR
         </View>
       </View>
 
-      <ImageViewerModal visible={!!viewerUri} images={viewerUri ? [viewerUri] : []} onClose={() => setViewerUri(null)} />
+      <ImageViewerModal
+        visible={!!viewer}
+        images={viewer ? [viewer.uri] : []}
+        square={viewer?.square}
+        onClose={() => setViewer(null)}
+      />
     </View>
   );
 }

@@ -7,7 +7,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Case, IntegerField, Q, Value, When
 from rest_framework import status
 from core.models import Game, Review, Post, Organisation, OrganisationMember, OrganisationFollow, OrganisationInvitation
 from api.models import User, Notification, SupportTicket, Interest, PendingRegistration, PendingEmailChange, create_notification
@@ -60,6 +60,24 @@ def _message_requires_request(sender, target_user):
 
 
 class CustomAuthToken(ObtainAuthToken):
+    # Root cause this used to hit: every successful login unconditionally set the httpOnly
+    # auth_token cookie (set_auth_cookie below), but React Native's native HTTP stack
+    # (OkHttp on Android, NSURLSession on iOS) persists and automatically replays
+    # Set-Cookie headers on later requests to the same host — even though the mobile app's
+    # own code never reads/sends cookies at all. The next time that same device hit this
+    # endpoint (no Authorization header yet, since that's what login itself produces), the
+    # stale cookie alone was enough to trip CookieTokenAuthentication into demanding a CSRF
+    # token the mobile app never had any reason to send, permanently locking that device
+    # out of logging back in.
+    #
+    # Fixed at the actual source instead of by disabling authentication (and with it all
+    # CSRF enforcement) on this view: set_auth_cookie now never sets this cookie for a
+    # mobile request, and CookieTokenAuthentication.authenticate short-circuits before
+    # even reading the cookie for one — see both for the full reasoning. An earlier
+    # version of this fix set `authentication_classes = []` here instead, which also
+    # reopened a login-CSRF hole (a forged cross-site POST of attacker-controlled
+    # credentials to this endpoint could silently log an already-session-holding
+    # browser into the attacker's account, since nothing enforced CSRF on it anymore).
     # ObtainAuthToken sets throttle_classes = (); re-enable scoped throttling explicitly.
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'login'
@@ -90,7 +108,7 @@ class CustomAuthToken(ObtainAuthToken):
                     'user_id': user.pk,
                     'email': user.email
                 })
-                return set_auth_cookie(response, token.key)
+                return set_auth_cookie(request, response, token.key)
         else:
             # Check if there is a pending registration
             pending = PendingRegistration.objects.filter(Q(email=username_or_email) | Q(username=username_or_email)).first()
@@ -151,7 +169,7 @@ class GoogleLoginView(generics.CreateAPIView):
                 'user_id': user.pk,
                 'email': user.email
             })
-            return set_auth_cookie(response, token.key)
+            return set_auth_cookie(request, response, token.key)
 
         except ValueError as e:
             return Response({"error": f"Invalid token: {str(e)}"}, status=status.HTTP_400_BAD_REQUEST)
@@ -534,7 +552,7 @@ class UserViewSet(viewsets.ReadOnlyModelViewSet):
             {'message': 'Password changed successfully', 'token': new_token.key},
             status=status.HTTP_200_OK,
         )
-        return set_auth_cookie(response, new_token.key)
+        return set_auth_cookie(request, response, new_token.key)
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated], url_path='delete-account')
     def delete_account(self, request):
@@ -1294,7 +1312,7 @@ class VerifyEmailView(generics.GenericAPIView):
             'username': user.username,
             'message': 'Email verified and account created successfully.'
         }, status=status.HTTP_200_OK)
-        return set_auth_cookie(response, token.key)
+        return set_auth_cookie(request, response, token.key)
 
 
 class ResendVerificationView(generics.GenericAPIView):
@@ -1478,8 +1496,22 @@ class GameViewSet(viewsets.ReadOnlyModelViewSet):
         if not query:
             return Response([])
 
-        # 1. Search Local Games (with some fuzzy matching or icontains)
-        local_games = Game.objects.filter(Q(title__icontains=query))[:5]
+        # 1. Search Local Games (with some fuzzy matching or icontains). Ranked so a title
+        # that STARTS WITH the query (e.g. "The Witcher 3" for "the") sorts ahead of one
+        # that merely contains it elsewhere (e.g. "Grand Theft Auto") — plain icontains with
+        # no ordering returned whatever the DB's default row order happened to be, which
+        # isn't necessarily relevance at all.
+        local_games = (
+            Game.objects.filter(Q(title__icontains=query))
+            .annotate(
+                _match_rank=Case(
+                    When(title__istartswith=query, then=Value(0)),
+                    default=Value(1),
+                    output_field=IntegerField(),
+                )
+            )
+            .order_by('_match_rank', 'title')[:5]
+        )
         from api.serializers import GameSerializer
         games_data = GameSerializer(local_games, many=True, context={'request': request}).data
         
@@ -1590,32 +1622,34 @@ class ReviewViewSet(viewsets.ModelViewSet):
         NotInterested.objects.get_or_create(user=request.user, review=review)
         return Response({"status": "success"}, status=status.HTTP_201_CREATED)
 
-    def _sync_library_status(self, review, playtime_hours=None, platforms=None):
+    def _sync_library_status(self, review, playtime_hours=None):
         """Sync LibraryEntry status based on review is_completed flag, and ensure logged games are in the library."""
         from api.models import LibraryEntry
 
-        # LibraryEntry only tracks one platform per game (unlike Review, which can carry
-        # several), so use the first sanitized entry from the submitted list as its value.
-        platform = None
-        if platforms:
-            if isinstance(platforms, str):
-                platforms = [platforms]
-            import re
-            for raw in platforms:
-                cleaned = re.sub(r'<[^>]+>', '', str(raw)).strip()[:100]
-                if cleaned:
-                    platform = cleaned
-                    break
-
+        # `platform` (singular, on LibraryEntry) and `platforms` (plural, on Review) are
+        # deliberately NOT the same concept, and this method must never blur them: a
+        # review's `platforms` is a free-text hardware tag the user picks per playthrough
+        # from the game's own IGDB platform list (PC/PS5/GBA/etc, see Review.platforms'
+        # docstring), purely descriptive for that one review. LibraryEntry.platform means
+        # something else entirely — which *synced account* this row is tracked under —
+        # and only services/steam.py and services/xbox.py are allowed to set it to
+        # anything other than the generic 'Manual' fallback. An earlier version of this
+        # method copied the review's hardware tag into entry.platform (unconditionally at
+        # first, then only for not-already-Steam/Xbox entries), which is how entries ended
+        # up showing "PC"/"PlayStation 4"/"Game Boy Advance" in the library list — a value
+        # that LOOKS like a sync source but isn't one, and that the UI's own platform
+        # filter (Steam/Xbox only) was never built to handle. Fixed by not reading
+        # `platforms` for this purpose at all; existing corrupted rows are repaired by the
+        # `fix_library_platform_labels` management command, not by this method.
         entry, created = LibraryEntry.objects.get_or_create(
             user=review.user,
             game=review.game,
             defaults={
                 'status': 'completed' if review.is_completed else 'playing',
-                'platform': platform if platform else 'Manual'
+                'platform': 'Manual',
             }
         )
-        
+
         update_fields = []
         
         if review.is_completed and entry.status != 'completed':
@@ -1635,10 +1669,6 @@ class ReviewViewSet(viewsets.ModelViewSet):
             except (ValueError, TypeError):
                 pass
                 
-        if platform:
-            entry.platform = platform
-            update_fields.append('platform')
-            
         if update_fields:
             entry.save(update_fields=update_fields)
 
@@ -1655,15 +1685,13 @@ class ReviewViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         review = serializer.save(user=self.request.user)
         playtime_hours = self.request.data.get('playtime_hours')
-        platforms = self.request.data.get('platforms')
-        self._sync_library_status(review, playtime_hours=playtime_hours, platforms=platforms)
+        self._sync_library_status(review, playtime_hours=playtime_hours)
         self._schedule_review_tagging(review)
 
     def perform_update(self, serializer):
         review = serializer.save()
         playtime_hours = self.request.data.get('playtime_hours')
-        platforms = self.request.data.get('platforms')
-        self._sync_library_status(review, playtime_hours=playtime_hours, platforms=platforms)
+        self._sync_library_status(review, playtime_hours=playtime_hours)
         self._schedule_review_tagging(review)
 
 

@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { ChartNoAxesColumn, FaceGrinning, FileImage, ImagePlay, Minus, Plus, Send, Trash2, X } from 'lucide-react-native';
 
 import { Image } from '@/components/ui/Image';
+import Avatar from '@/components/ui/Avatar';
 import { useAuth } from '@/context/AuthContext';
 import { useAuthGate } from '@/context/AuthGateContext';
 import { useToast } from '@/context/ToastContext';
@@ -246,7 +247,7 @@ export default function PostComposerForm({
 
   return (
     <View className="flex-row gap-4 rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
-      <Image source={{ uri: avatarUri }} className="h-10 w-10 rounded-full bg-zinc-800" />
+      <Avatar uri={avatarUri} className="h-10 w-10 rounded-full bg-zinc-800" />
       <View className="flex-1">
         {replyingToUsername && (
           <View className="mb-2 flex-row items-center gap-1">
@@ -283,8 +284,8 @@ export default function PostComposerForm({
                       idx < mention.suggestions.length - 1 ? 'border-b border-zinc-800/40' : ''
                     }`}
                   >
-                    <Image
-                      source={{ uri: getImageUrl(suggestedUser.avatar, suggestedUser.real_name || suggestedUser.username) }}
+                    <Avatar
+                      uri={getImageUrl(suggestedUser.avatar, suggestedUser.real_name || suggestedUser.username)}
                       className="h-7 w-7 rounded-full bg-zinc-800"
                     />
                     <View className="min-w-0 flex-1">

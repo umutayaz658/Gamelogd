@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { LayoutChangeEvent, Pressable, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { Bell, ChevronUp, Hash, Home, LogIn, LucideIcon, MessageSquare, Newspaper, Sparkles } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { SharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 
 import { useAuth } from '@/context/AuthContext';
+import { useNotifications } from '@/context/NotificationContext';
 import { TAB_BAR_HEIGHT } from './constants';
 
 interface TabItem {
@@ -35,12 +36,37 @@ function TabButton({
     <Pressable onPress={onPress} className="flex-1 items-center justify-center gap-0.5">
       <View>
         <item.Icon size={20} color={color} />
-        {/* Badge slot — always 0/hidden in Phase 1 (no notification/message polling
-            wired up yet), kept so the widget's final shape is already correct.
-            Colors/position/"9+" cap match frontend/src/components/MobileTabBar.tsx. */}
+        {/* Colors/position/"9+" cap match frontend/src/components/MobileTabBar.tsx.
+            `min-w-4` (not a fixed `w-4`) + `px-0.5` so "9+" gets a bit of breathing room
+            and renders as a pill instead of clipping — a single digit is still narrow
+            enough that `rounded-full` keeps it a circle.
+            Two earlier attempts at centering the digit via `lineHeight` alone (13, then
+            16) both failed, the second making it sit even lower — Android's `Text` does
+            NOT split extra line-height evenly above/below the glyph the way a browser's
+            half-leading does, so guessing a lineHeight value was the wrong lever
+            entirely. Switched to the actual Android API for this: an explicit `height`
+            giving `textAlignVertical: 'center'` a well-defined box to center within, with
+            every property on `style` (not split across a `className` too) to rule out any
+            NativeWind class/inline-style interaction as a contributing cause. */}
         {!!item.badge && (
-          <View className="absolute -right-2 -top-1 h-4 w-4 items-center justify-center rounded-full border-2 border-zinc-950 bg-emerald-600">
-            <Text className="text-[10px] font-bold text-white">{item.badge > 9 ? '9+' : item.badge}</Text>
+          <View className="absolute -right-2 -top-1 h-4 min-w-4 items-center justify-center rounded-full border-2 border-zinc-950 bg-emerald-600 px-0.5">
+            <Text
+              // fontSize 9, not 10 — at 10 the digit visually fills almost the entire
+              // 16px circle with no breathing room (RN/Android renders the same nominal
+              // fontSize noticeably larger than the browser does at 10px here).
+              style={{
+                height: 14,
+                lineHeight: 14,
+                fontSize: 9,
+                fontWeight: 'bold',
+                color: '#ffffff',
+                textAlign: 'center',
+                textAlignVertical: 'center',
+                includeFontPadding: false,
+              }}
+            >
+              {item.badge > 9 ? '9+' : item.badge}
+            </Text>
           </View>
         )}
       </View>
@@ -55,28 +81,57 @@ function TabButton({
 // Router's built-in <Tabs/> navigator (web itself doesn't use a native tab primitive
 // either, so neither does this, to guarantee behavior parity).
 interface MobileTabBarProps {
-  onLayout?: (event: LayoutChangeEvent) => void;
+  // Reports the bar's current total height as a plain number, not a native
+  // LayoutChangeEvent — see the comment by drawerProgress below for why.
+  onLayout?: (height: number) => void;
+  // Owned by BottomBarStack, not here, so its FAB can read the exact same value and move
+  // in lockstep with the drawer instead of jumping when the (separately reported, not
+  // live-animated) tabBarHeight state updates — see BottomBarStack.tsx.
+  drawerProgress: SharedValue<number>;
 }
 
-export default function MobileTabBar({ onLayout }: MobileTabBarProps) {
+export default function MobileTabBar({ onLayout, drawerProgress }: MobileTabBarProps) {
   const { user } = useAuth();
+  const { unreadNotifications } = useNotifications();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const [expanded, setExpanded] = useState(false);
+  // The main row's own height never changes on its own, so this fires once (practically)
+  // rather than on every frame of the drawer's animation — see below.
+  const [baseHeight, setBaseHeight] = useState(0);
+  const safeAreaBottom = Math.max(insets.bottom, 8);
 
   // Mirrors web's own mechanism exactly: an always-mounted, overflow-hidden row whose
   // height animates between 0 and TAB_BAR_HEIGHT (web: height 0px <-> 3.5rem, 300ms) —
   // not a conditional mount/unmount. RN's legacy LayoutAnimation API is unreliable on
   // Android under the New Architecture (silently no-ops), which is why this uses
   // Reanimated directly instead.
-  const drawerHeight = useSharedValue(0);
-  const animatedDrawerStyle = useAnimatedStyle(() => ({ height: drawerHeight.value }));
+  //
+  // The drawer stays a normal-flow sibling of the main row (not absolutely positioned) —
+  // this component sits flush against the screen's bottom edge as the last child of a
+  // `flex-1` column (see (tabs)/_layout.tsx), so an absolutely-positioned drawer anchored
+  // below it would render off-screen; growing it in-flow is what lets the Stack content
+  // above shrink and make room, exactly like web's push-content-up behavior.
+  //
+  // What DOES need to not happen every frame: previously, `onLayout` sat on the View
+  // wrapping BOTH rows, so every intermediate frame of the height animation changed that
+  // wrapper's own rendered height, firing `onLayout` → BottomBarStack's setTabBarHeight →
+  // a React re-render on the JS thread racing the Reanimated animation on the UI thread —
+  // that race, not the cost of animating `height` itself, was the actual jank. Fix: only
+  // ever measure the stable base row via `onLayout` (fires once), and report the combined
+  // total as a plain computed number that updates just twice per toggle (collapsed/open),
+  // via the effect below — not once per animation frame.
+  const animatedDrawerStyle = useAnimatedStyle(() => ({ height: drawerProgress.value }));
+
+  useEffect(() => {
+    if (baseHeight > 0) onLayout?.(baseHeight + safeAreaBottom + (expanded ? TAB_BAR_HEIGHT : 0));
+  }, [baseHeight, safeAreaBottom, expanded, onLayout]);
 
   const setExpandedAnimated = (next: boolean) => {
     setExpanded(next);
     // Reanimated shared values are intentionally mutated via `.value` — not React state.
     // eslint-disable-next-line react-hooks/immutability
-    drawerHeight.value = withTiming(next ? TAB_BAR_HEIGHT : 0, { duration: 300 });
+    drawerProgress.value = withTiming(next ? TAB_BAR_HEIGHT : 0, { duration: 300 });
   };
 
   const collapse = () => {
@@ -92,9 +147,15 @@ export default function MobileTabBar({ onLayout }: MobileTabBarProps) {
   // current screen (replace). It also correctly pops back to the (main) host and
   // resurfaces the target tab when called from a drill-down screen (e.g. a game/status/
   // review detail pushed on top), without leaving that drill-down screen stacked beneath.
+  //
+  // collapse() starts the drawer's close animation; router.navigate() is deferred one
+  // frame (not fired in the same tick) so the Tabs/Stack transition's own mount/layout
+  // cost lands a frame after the animation has already started, instead of both
+  // competing for the very first frame — that first-frame collision, not the animation
+  // existing at all, is what was visibly stuttering both the drawer and the transition.
   const navigate = (href: string) => {
     collapse();
-    router.navigate(href as never);
+    requestAnimationFrame(() => router.navigate(href as never));
   };
 
   if (!user) {
@@ -106,8 +167,8 @@ export default function MobileTabBar({ onLayout }: MobileTabBarProps) {
     ];
     return (
       <View
-        onLayout={onLayout}
-        style={{ paddingBottom: Math.max(insets.bottom, 8) }}
+        onLayout={(e) => onLayout?.(e.nativeEvent.layout.height)}
+        style={{ paddingBottom: safeAreaBottom }}
         className="border-t border-zinc-800 bg-zinc-900"
       >
         <View style={{ height: TAB_BAR_HEIGHT }} className="flex-row">
@@ -124,18 +185,11 @@ export default function MobileTabBar({ onLayout }: MobileTabBarProps) {
     );
   }
 
-  const isExpandedGroupActive = expanded || isActive(pathname, '/news') || isActive(pathname, '/recommended');
-
   return (
-    <View
-      onLayout={onLayout}
-      style={{ paddingBottom: Math.max(insets.bottom, 8) }}
-      className="border-t border-zinc-800 bg-zinc-900"
-    >
-      {/* Main row comes first so it's the one pushed upward when the drawer below it
-          grows — the News/Recommended row becomes the new bottom-most strip instead of
-          appearing above the main row (matches web's explicit DOM-order comment). */}
-      <View style={{ height: TAB_BAR_HEIGHT }} className="flex-row">
+    <View className="border-t border-zinc-800 bg-zinc-900">
+      {/* Only this row is measured — its own size never changes on its own, so `onLayout`
+          fires once (practically) rather than on every frame of the drawer's animation. */}
+      <View onLayout={(e) => setBaseHeight(e.nativeEvent.layout.height)} style={{ height: TAB_BAR_HEIGHT }} className="flex-row">
         <TabButton
           item={{ key: 'home', href: '/', label: 'Home', Icon: Home }}
           active={isActive(pathname, '/')}
@@ -147,14 +201,17 @@ export default function MobileTabBar({ onLayout }: MobileTabBarProps) {
           onPress={() => navigate('/explore')}
         />
         <Pressable onPress={() => setExpandedAnimated(!expanded)} className="flex-1 items-center justify-center">
+          {/* Reflects only this drawer's own open/closed state, not whether the current
+              page happens to be News/Recommended — staying white while this drawer sits
+              closed read as broken (fixed to match on web too, see MobileTabBar.tsx there). */}
           <ChevronUp
             size={20}
-            color={isExpandedGroupActive ? '#ffffff' : '#71717a'}
+            color={expanded ? '#ffffff' : '#71717a'}
             style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }}
           />
         </Pressable>
         <TabButton
-          item={{ key: 'notifications', href: '/notifications', label: 'Alerts', Icon: Bell, badge: 0 }}
+          item={{ key: 'notifications', href: '/notifications', label: 'Alerts', Icon: Bell, badge: unreadNotifications }}
           active={isActive(pathname, '/notifications')}
           onPress={() => navigate('/notifications')}
         />
@@ -166,19 +223,40 @@ export default function MobileTabBar({ onLayout }: MobileTabBarProps) {
       </View>
 
       {/* Expandable drawer — no divider line against the main row above it (matches
-          web: only the whole bar's own top border exists, nothing between these rows). */}
-      <Animated.View style={[{ overflow: 'hidden' }, animatedDrawerStyle]} className="flex-row">
-        <TabButton
-          item={{ key: 'news', href: '/news', label: 'News', Icon: Newspaper }}
-          active={isActive(pathname, '/news')}
-          onPress={() => navigate('/news')}
-        />
-        <TabButton
-          item={{ key: 'recommended', href: '/recommended', label: 'For You', Icon: Sparkles }}
-          active={isActive(pathname, '/recommended')}
-          onPress={() => navigate('/recommended')}
-        />
+          web: only the whole bar's own top border exists, nothing between these rows).
+          No `onLayout` here: its target height (0/TAB_BAR_HEIGHT) is already a known
+          constant, so there's nothing live left to measure. Its own `bg-zinc-900` (not
+          just inherited from the parent) covers the clipped region with no gap as it
+          grows/shrinks. `collapsable={false}` forces Android to keep this as a real
+          native view instead of flattening it into its parent for the view-hierarchy
+          optimizer — without it, a stale painted frame of this view can linger visible
+          for a moment after it's supposed to have shrunk away, since the flattening
+          optimization doesn't always invalidate correctly for a view whose size is
+          animated every frame by Reanimated rather than changed by a normal re-render. */}
+      <Animated.View
+        collapsable={false}
+        style={[{ overflow: 'hidden' }, animatedDrawerStyle]}
+        className="flex-row bg-zinc-900"
+      >
+        <View style={{ height: TAB_BAR_HEIGHT }} className="flex-1 flex-row">
+          <TabButton
+            item={{ key: 'news', href: '/news', label: 'News', Icon: Newspaper }}
+            active={isActive(pathname, '/news')}
+            onPress={() => navigate('/news')}
+          />
+          <TabButton
+            item={{ key: 'recommended', href: '/recommended', label: 'Recommended', Icon: Sparkles }}
+            active={isActive(pathname, '/recommended')}
+            onPress={() => navigate('/recommended')}
+          />
+        </View>
       </Animated.View>
+
+      {/* Safe-area clearance — applied once, after whichever row is visually last
+          (padding-bottom on a flex column always lands after the last child, whether
+          that's the main row when collapsed or the drawer when open), instead of
+          duplicated onto each row. */}
+      <View style={{ height: safeAreaBottom }} />
     </View>
   );
 }

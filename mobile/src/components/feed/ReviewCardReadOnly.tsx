@@ -1,17 +1,18 @@
 import { ComponentRef, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Dimensions, Pressable, Text, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { router } from 'expo-router';
 import { Bookmark, Check, EyeOff, Heart, MessageCircle, MoreHorizontal, RefreshCw, Repeat2, Share2 } from 'lucide-react-native';
 
 import { Image } from '@/components/ui/Image';
+import Avatar from '@/components/ui/Avatar';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ReportModal from '@/components/modals/ReportModal';
 import { Review } from '@/types';
 import { formatCount, formatHandle, getAbsoluteDateTime, getImageUrl, getRatingColor, getRelativeTime } from '@/lib/utils';
 import { strings } from '@/lib/strings';
 import api from '@/lib/api';
-import { removeFeedItem, syncLikeBookmarkCaches } from '@/lib/feedSync';
+import { removeFeedItem, removeFromBookmarksCache, syncLikeBookmarkCaches } from '@/lib/feedSync';
 import { useAuth } from '@/context/AuthContext';
 import { useAuthGate } from '@/context/AuthGateContext';
 import { useToast } from '@/context/ToastContext';
@@ -108,14 +109,17 @@ export default function ReviewCardReadOnly({ review, showAbsoluteTimestamp, repo
 
   const openOverflowMenu = () => {
     overflowTriggerRef.current?.measureInWindow((x, y, width, height) => {
-      setOverflowMenuAnchor({ top: y + height + 4, right: 0 });
+      // See PostCardReadOnly's identical fix: web's dropdown hugs the trigger button's
+      // own right edge (`absolute right-0` inside a `relative` wrapper around the
+      // button), not the screen's — `right: 0` here was anchoring to the screen edge.
+      setOverflowMenuAnchor({ top: y + height + 4, right: Dimensions.get('window').width - (x + width) });
       setOverflowMenuVisible(true);
     });
   };
 
   const openShareMenu = () => {
     shareTriggerRef.current?.measureInWindow((x, y, width, height) => {
-      setShareMenuAnchor({ top: y + height + 4, right: 0 });
+      setShareMenuAnchor({ top: y + height + 4, right: Dimensions.get('window').width - (x + width) });
       setShareMenuVisible(true);
     });
   };
@@ -201,6 +205,9 @@ export default function ReviewCardReadOnly({ review, showAbsoluteTimestamp, repo
     syncLikeBookmarkCaches('review', review.id, { is_bookmarked: nextBookmarked });
     try {
       await api.post('/bookmarks/', { review: review.id });
+      // Only after the server confirms the removal — unlike the optimistic flag flip
+      // above, this one isn't reversible without re-fetching, so it waits for success.
+      if (wasBookmarked) removeFromBookmarksCache('review', review.id);
     } catch {
       setIsBookmarked(wasBookmarked);
       syncLikeBookmarkCaches('review', review.id, { is_bookmarked: wasBookmarked });
@@ -228,8 +235,8 @@ export default function ReviewCardReadOnly({ review, showAbsoluteTimestamp, repo
           onPress={() => router.push(`/${review.user.username}` as never)}
           className="self-start"
         >
-          <Image
-            source={{ uri: getImageUrl(review.user.avatar, review.user.real_name || review.user.username) }}
+          <Avatar
+            uri={getImageUrl(review.user.avatar, review.user.real_name || review.user.username)}
             className="h-10 w-10 rounded-full bg-zinc-800"
           />
         </Pressable>

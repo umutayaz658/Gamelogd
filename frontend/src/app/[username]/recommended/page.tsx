@@ -498,7 +498,11 @@ export default function RecommendedGamesPage() {
                                 )}
 
                                 {/* Deep Discovery Sections */}
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-10 border-t border-zinc-800/50 mt-12">
+                                {/* pt-6/mt-6 on mobile (was pt-10/mt-12, same as desktop) — that left an
+                                    88px gap between the Top Picks carousel and this divider on mobile,
+                                    noticeably more than the mobile app's own spacing here; desktop's
+                                    wider gap is unchanged via the md: overrides. */}
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-6 md:pt-10 border-t border-zinc-800/50 mt-6 md:mt-12">
                                     <DiscoverySection
                                         title={t('trendingOnGamelogd')}
                                         icon={<TrendingUp className="text-amber-400 h-5 w-5" />}

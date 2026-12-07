@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/context/AuthContext';
 import { AnonBannerProvider } from '@/context/AnonBannerContext';
 import { ToastProvider } from '@/context/ToastContext';
+import { NotificationProvider } from '@/context/NotificationContext';
 import { AuthGateProvider } from '@/context/AuthGateContext';
 import { PostModalProvider } from '@/context/PostModalContext';
 import { ReplyModalProvider } from '@/context/ReplyModalContext';
@@ -41,18 +42,20 @@ export default function RootLayout() {
         <StatusBar style="light" />
         <ToastProvider>
           <AuthProvider>
-            <AuthGateProvider>
-              <PostModalProvider>
-                <ReplyModalProvider>
-                  <AnonBannerProvider>
-                    <GuardedSlot />
-                  </AnonBannerProvider>
-                  <AuthRequiredPrompt />
-                  <PostModal />
-                  <ReplyQuoteModal />
-                </ReplyModalProvider>
-              </PostModalProvider>
-            </AuthGateProvider>
+            <NotificationProvider>
+              <AuthGateProvider>
+                <PostModalProvider>
+                  <ReplyModalProvider>
+                    <AnonBannerProvider>
+                      <GuardedSlot />
+                    </AnonBannerProvider>
+                    <AuthRequiredPrompt />
+                    <PostModal />
+                    <ReplyQuoteModal />
+                  </ReplyModalProvider>
+                </PostModalProvider>
+              </AuthGateProvider>
+            </NotificationProvider>
           </AuthProvider>
         </ToastProvider>
       </SafeAreaProvider>

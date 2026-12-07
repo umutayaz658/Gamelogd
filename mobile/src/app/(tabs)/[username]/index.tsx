@@ -15,6 +15,8 @@ import BlockedStateView from '@/components/profile/BlockedStateView';
 import PrivateProfileBanner from '@/components/profile/PrivateProfileBanner';
 import FollowersFollowingModal from '@/components/profile/FollowersFollowingModal';
 import TopFavoritesGrid from '@/components/profile/TopFavoritesGrid';
+import CurrentlyPlayingWidget from '@/components/profile/CurrentlyPlayingWidget';
+import GameDnaAccordion from '@/components/profile/GameDnaAccordion';
 import ProfileTabs from '@/components/profile/ProfileTabs';
 
 // Step 15 added the real tabs (ProfileTabs) — a single top-level FlatList for the
@@ -81,6 +83,8 @@ export default function ProfileScreen() {
           <IncomingRequestBanner username={profileUser.username} onUpdate={handleUpdate} onRefetch={handleRefetch} />
         )}
         <TopFavoritesGrid profileUser={profileUser} isOwnProfile={isOwnProfile} onUpdate={handleUpdate} />
+        <CurrentlyPlayingWidget profileUser={profileUser} isOwnProfile={isOwnProfile} canView={canViewContent} onUpdate={handleUpdate} />
+        <GameDnaAccordion username={profileUser.username} canView={canViewContent} />
       </>
     );
   }, [profileUser, isOwnProfile, canViewContent, handleUpdate, handleRefetch, openFollowersModal, openFollowingModal]);

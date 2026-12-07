@@ -79,7 +79,15 @@ export default function MobileTabBar() {
                 <div className="relative">
                     <tab.icon className={`h-5 w-5 ${active ? 'text-white' : 'text-zinc-500'}`} />
                     {tab.badge && tab.badge > 0 ? (
-                        <span className="absolute -top-1 -right-2 h-4 w-4 bg-emerald-600 rounded-full flex items-center justify-center text-[10px] font-bold text-white border-2 border-zinc-950">
+                        // Two earlier attempts (leading-none, then leading-4 to match the
+                        // circle's own height) both failed to center the digit — moved the
+                        // font/line-height properties into an inline style to rule out a
+                        // Tailwind class specificity/purge issue as the actual cause, since
+                        // changing the value had no visible effect either time.
+                        <span
+                            className="absolute -top-1 -right-2 h-4 min-w-4 px-0.5 bg-emerald-600 rounded-full flex items-center justify-center font-bold text-white border-2 border-zinc-950"
+                            style={{ fontSize: '10px', lineHeight: 0 }}
+                        >
                             {tab.badge > 9 ? '9+' : tab.badge}
                         </span>
                     ) : null}
@@ -165,8 +173,6 @@ export default function MobileTabBar() {
         { key: 'recommended', href: recommendedHref!, icon: Sparkles, label: t('recommended') },
     ];
 
-    const isExpandedGroupActive = isActive('/news') || isActive(recommendedHref!);
-
     // Quick-post FAB only makes sense where there's a feed (or the user's own posts) to
     // post into — not on e.g. Messages/Settings/someone else's profile.
     const showPostFab = pathname === '/' || pathname === '/explore' || pathname === '/bookmarks' || pathname === `/${user.username}`;
@@ -205,7 +211,10 @@ export default function MobileTabBar() {
                         aria-label={t('recommended')}
                         aria-expanded={isExpanded}
                     >
-                        <ChevronUp className={`h-5 w-5 transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''} ${isExpanded || isExpandedGroupActive ? 'text-white' : 'text-zinc-500'}`} />
+                        {/* Reflects only this drawer's own open/closed state, not whether
+                            the current page happens to be News/Recommended — staying
+                            white while this bar's drawer sits closed read as broken. */}
+                        <ChevronUp className={`h-5 w-5 transition-transform duration-300 ${isExpanded ? 'rotate-180 text-white' : 'text-zinc-500'}`} />
                     </button>
                     {rightTabs.map(renderTab)}
                 </div>
