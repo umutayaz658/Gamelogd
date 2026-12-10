@@ -29,6 +29,17 @@ import numpy as np
 # ever imported.
 os.environ.setdefault('TOKENIZERS_PARALLELISM', 'false')
 
+# Same root cause, different library: PyTorch's CPU backend (OpenMP/MKL/OpenBLAS) sizes its
+# math thread pool to the number of CPUs it sees — Railway's host reports 48 (nproc), wildly
+# oversized for encoding one short text at a time. Confirmed live via py-spy: only ~6 Python
+# threads existed, but /proc showed 100+ OS threads on the same process — the gap is native
+# math-library threads invisible to Python, one batch per classification call from a fresh
+# thread, that are never torn down. A single short-text embedding on a tiny MiniLM model
+# doesn't benefit from multi-core matmul anyway, so pinning this to 1 thread costs nothing.
+# Must be set before torch (pulled in by sentence_transformers) is ever imported.
+for _var in ('OMP_NUM_THREADS', 'MKL_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'NUMEXPR_NUM_THREADS'):
+    os.environ.setdefault(_var, '1')
+
 logger = logging.getLogger(__name__)
 
 # Canonical, English-language descriptions of each concept. The model is
@@ -105,6 +116,12 @@ _lock = threading.Lock()
 def _get_model():
     global _model
     if _model is None:
+        import torch
+        # Belt-and-suspenders alongside the env vars above: these only take effect if read
+        # before torch's native backend initializes its thread pool, so set them explicitly
+        # too rather than relying solely on import ordering.
+        torch.set_num_threads(1)
+        torch.set_num_interop_threads(1)
         from sentence_transformers import SentenceTransformer
         _model = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
     return _model
