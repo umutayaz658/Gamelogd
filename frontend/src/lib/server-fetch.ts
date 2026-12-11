@@ -12,9 +12,18 @@ const INTERNAL_API_BASE = process.env.API_INTERNAL_URL || PUBLIC_API_BASE;
 // generateMetadata and notFound() checks) must be able to fall back to generic metadata or a
 // real 404 without a backend hiccup breaking the page render. `path` must include the leading
 // slash, e.g. `/games/1/details/`.
-export async function fetchForMetadata<T>(path: string): Promise<T | null> {
+//
+// `revalidate` (seconds) lets Next.js serve repeat views of the same page from the CDN
+// instead of re-rendering on every single request — these pages are public and identical
+// for every visitor (no auth/cookies involved), so there's no correctness reason to render
+// fresh every time. Was `cache: 'no-store'` (always-fresh, always a fresh function
+// invocation) — on a Vercel Hobby plan this meant cost scaling 1:1 with page views instead
+// of with how often the underlying content actually changes. 60s default suits content
+// that can be edited (profiles/projects/orgs/news); slower-changing routes (games,
+// developers) pass a longer window.
+export async function fetchForMetadata<T>(path: string, revalidate = 60): Promise<T | null> {
     try {
-        const res = await fetch(`${INTERNAL_API_BASE}${path}`, { cache: 'no-store' });
+        const res = await fetch(`${INTERNAL_API_BASE}${path}`, { next: { revalidate } });
         if (!res.ok) return null;
 
         const internalOrigin = new URL(INTERNAL_API_BASE).origin;
