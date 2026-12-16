@@ -18,6 +18,7 @@ function apiOrigin(): string | null {
 }
 
 const API_ORIGIN = apiOrigin();
+const API_ORIGIN_URL = API_ORIGIN ? new URL(API_ORIGIN) : null;
 
 // Known API hosts across environments. The env-derived origin is added first so the
 // live backend is always allowed; the rest keep local dev and the legacy Railway host working.
@@ -55,6 +56,16 @@ const MEDIA_SRC = [
   .join(' ');
 
 const nextConfig: NextConfig = {
+  // Without this, Next 16's dev server only warned (didn't yet block) on requests for
+  // `/_next/*` chunks from an origin other than localhost — but the dev server's HMR
+  // websocket is served from that same origin-checked path, and appears to fail silently
+  // under the same check rather than warning, so a phone on the LAN testing the web app's
+  // mobile view could sit on a stale bundle indefinitely with no visible error: every edit
+  // compiles fine, every plain page load/curl shows it, but the already-open tab's React
+  // tree never hot-updates, reading as "nothing I change has any effect" — reusing the
+  // same host NEXT_PUBLIC_API_URL already points at (API_ORIGIN_URL, derived above) keeps
+  // this in sync with that IP instead of a second hardcoded value to forget to update.
+  allowedDevOrigins: API_ORIGIN_URL ? [API_ORIGIN_URL.hostname] : [],
   turbopack: {
     root: path.resolve(__dirname),
   },
@@ -102,6 +113,21 @@ const nextConfig: NextConfig = {
         port: '8000',
         pathname: '/**',
       },
+      // Whatever host NEXT_PUBLIC_API_URL actually points at right now — covers testing
+      // the web app's mobile view on a real phone's browser over LAN, where that's a
+      // LAN IP rather than localhost (avatars/media 500'd with "hostname ... is not
+      // configured" until this was added; tracks docker-compose.yml's own
+      // NEXT_PUBLIC_API_URL automatically, no separate edit needed when the IP changes).
+      ...(API_ORIGIN_URL
+        ? [
+            {
+              protocol: API_ORIGIN_URL.protocol.replace(':', '') as 'http' | 'https',
+              hostname: API_ORIGIN_URL.hostname,
+              port: API_ORIGIN_URL.port,
+              pathname: '/**',
+            },
+          ]
+        : []),
       // UI Avatars fallback
       {
         protocol: 'https',

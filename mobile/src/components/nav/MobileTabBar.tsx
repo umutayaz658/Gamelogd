@@ -92,7 +92,7 @@ interface MobileTabBarProps {
 
 export default function MobileTabBar({ onLayout, drawerProgress }: MobileTabBarProps) {
   const { user } = useAuth();
-  const { unreadNotifications } = useNotifications();
+  const { unreadNotifications, unreadMessages } = useNotifications();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const [expanded, setExpanded] = useState(false);
@@ -216,7 +216,7 @@ export default function MobileTabBar({ onLayout, drawerProgress }: MobileTabBarP
           onPress={() => navigate('/notifications')}
         />
         <TabButton
-          item={{ key: 'messages', href: '/messages', label: 'Messages', Icon: MessageSquare, badge: 0 }}
+          item={{ key: 'messages', href: '/messages', label: 'Messages', Icon: MessageSquare, badge: unreadMessages }}
           active={isActive(pathname, '/messages')}
           onPress={() => navigate('/messages')}
         />

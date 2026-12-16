@@ -860,8 +860,7 @@ export default function ProfileClient({ username }: { username: string }) {
                                         </button>
                                     ) : !profileUser.has_blocked_me && (
                                         <div className="flex-shrink-0 flex items-center gap-2">
-                                            {/* 3-dot menu (mobile) — also carries the Message action since the
-                                                row only has room for two elements (3-dot + Follow) */}
+                                            {/* 3-dot menu (mobile) */}
                                             <div className="relative block-menu-container">
                                                 <button
                                                     onClick={(e) => {
@@ -872,17 +871,12 @@ export default function ProfileClient({ username }: { username: string }) {
                                                 >
                                                     <MoreHorizontal className="h-4 w-4" />
                                                 </button>
+                                                {/* `left-0` here (not `right-0` like the desktop menu above) — opens
+                                                    toward the bottom-right of the button, matching the mobile app's
+                                                    own direction, per explicit request; desktop's own menu is
+                                                    unrelated and stays as it was. */}
                                                 {isMenuOpen && (
-                                                    <div className="absolute right-0 mt-2 w-40 bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl z-50 p-1 animate-in fade-in duration-100">
-                                                        {!isBlocked && (
-                                                            <button
-                                                                onClick={(e) => { e.stopPropagation(); setIsMenuOpen(false); handleMessage(); }}
-                                                                className="w-full text-left px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-800 rounded-lg font-bold transition-colors cursor-pointer flex items-center gap-2"
-                                                            >
-                                                                <MessageSquare className="h-3.5 w-3.5" />
-                                                                {t('messageBtn')}
-                                                            </button>
-                                                        )}
+                                                    <div className="absolute left-0 mt-2 w-40 bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl z-50 p-1 animate-in fade-in duration-100">
                                                         <button
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
@@ -916,6 +910,15 @@ export default function ProfileClient({ username }: { username: string }) {
                                                     </div>
                                                 )}
                                             </div>
+                                            {!isBlocked && (
+                                                <button
+                                                    onClick={handleMessage}
+                                                    className="flex items-center justify-center p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white transition-all border border-zinc-700 cursor-pointer"
+                                                    title={t('messageBtn')}
+                                                >
+                                                    <MessageSquare className="h-4 w-4" />
+                                                </button>
+                                            )}
                                             {!isBlocked && (
                                                 <button
                                                     onClick={handleFollowToggle}

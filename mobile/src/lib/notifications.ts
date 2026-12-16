@@ -268,19 +268,32 @@ export function getFilterGroup(type: NotificationType): 'mentions' | 'follow_req
 }
 
 // Faz 4 decision 6: a notification's target_url can point at a screen mobile doesn't have
-// yet (organisation/project profiles — Faz 6, message requests/group chat — Faz 5). This
-// allowlist is mobile-only (web has no equivalent — every target_url it produces has a
-// real page): it lets a tap through only to routes that actually exist right now, so
-// tapping an org-invite notification does nothing instead of `router.push`-ing into a
-// route Expo Router can't resolve.
+// yet (organisation/project profiles — Faz 6). This allowlist is mobile-only (web has no
+// equivalent — every target_url it produces has a real page): it lets a tap through only
+// to routes that actually exist right now, so tapping an org-invite notification does
+// nothing instead of `router.push`-ing into a route Expo Router can't resolve.
 const ALLOWED_TARGET_PATTERNS = [
   /^\/[^/]+$/, // /<username>
   /^\/[^/]+\/status\/[^/]+$/, // /<username>/status/<id>
   /^\/[^/]+\/review\/[^/]+$/, // /<username>/review/<id>
   /^\/[^/]+\/games$/, // /<username>/games
+  /^\/messages\/\d+$/, // /messages/<id> (conversation thread — Faz 5 Grup I)
 ];
 
-export function getMobileTargetHref(url: string | null | undefined): string | null {
+// Web's target_url for conversation-related notifications (message_request, group_invite,
+// and their *_accepted variants — see backend/api/serializers.py:408) uses a query-param
+// shape matching its own single-page inbox+thread layout: `/messages?chatId=<id>`.
+// Mobile's thread screen is a separate pushed route with a path param instead
+// ((tabs)/messages/[id].tsx) — this rewrites the one shape into the other before the
+// allowlist check above, which only recognizes the path-param form.
+function translateTargetUrl(url: string | null | undefined): string | null {
   if (!url) return null;
-  return ALLOWED_TARGET_PATTERNS.some((pattern) => pattern.test(url)) ? url : null;
+  const match = url.match(/^\/messages\?chatId=(\d+)$/);
+  return match ? `/messages/${match[1]}` : url;
+}
+
+export function getMobileTargetHref(url: string | null | undefined): string | null {
+  const translated = translateTargetUrl(url);
+  if (!translated) return null;
+  return ALLOWED_TARGET_PATTERNS.some((pattern) => pattern.test(translated)) ? translated : null;
 }

@@ -6,9 +6,19 @@ import { useTranslation } from '@/lib/useTranslation';
 
 interface GifPickerProps {
     onSelected: (gifUrl: string) => void;
+    // Drops this component's own margin/background/border/padding for callers that
+    // already provide their own shell (e.g. the desktop message composer's popover,
+    // matching the bare look of the emoji picker sitting right next to it).
+    bare?: boolean;
+    // Mirrors mobile/src/components/composer/GifPicker.tsx's own `docked` prop: fills its
+    // parent edge-to-edge (no floating-card border/shadow/rounded corners/fixed size) but
+    // keeps its own bg-zinc-900 + p-4, same as the native app's docked panel — distinct
+    // from `bare`, which drops that background/padding too because the desktop popover's
+    // own shell already supplies it.
+    docked?: boolean;
 }
 
-export default function GifPicker({ onSelected }: GifPickerProps) {
+export default function GifPicker({ onSelected, bare = false, docked = false }: GifPickerProps) {
     const { t } = useTranslation();
     const [gifs, setGifs] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
@@ -44,10 +54,16 @@ export default function GifPicker({ onSelected }: GifPickerProps) {
         return () => clearTimeout(timeoutId);
     }, [search]);
 
+    const rootClassName = docked
+        ? 'bg-zinc-900 p-4 w-full h-full flex flex-col'
+        : bare
+            ? 'w-full'
+            : 'mt-4 bg-zinc-900 border border-zinc-800 rounded-xl p-4 w-full animate-in fade-in zoom-in-95 duration-200';
+
     return (
-        <div className="mt-4 bg-zinc-900 border border-zinc-800 rounded-xl p-4 w-full animate-in fade-in zoom-in-95 duration-200">
+        <div className={rootClassName}>
             {/* Search Bar */}
-            <div className="relative mb-4">
+            <div className={`relative ${docked ? 'mb-3 flex-shrink-0' : 'mb-4'}`}>
                 <Search className="absolute left-3 top-2.5 h-4 w-4 text-zinc-500" />
                 <input
                     type="text"
@@ -58,10 +74,16 @@ export default function GifPicker({ onSelected }: GifPickerProps) {
                 />
             </div>
 
-            {/* Grid */}
-            <div className="grid grid-cols-3 gap-2 max-h-[300px] overflow-y-auto pr-1 custom-scrollbar">
+            {/* Grid — 4 cols/taller in `bare` mode to match the desktop message composer's
+                emoji popover (380px total incl. search bar); 3 cols/300px elsewhere
+                (PostComposer, ReplyModal, MessagesDrawer), unchanged from before. Docked
+                mode fills whatever's left of the parent's own fixed height instead of
+                capping its own max-height, same as native's flex-1 FlatList. */}
+            <div className={`grid gap-2 custom-scrollbar ${
+                docked ? 'grid-cols-3 flex-1 overflow-y-auto' : bare ? 'grid-cols-4 max-h-[280px] overflow-y-auto pr-1' : 'grid-cols-3 max-h-[300px] overflow-y-auto pr-1'
+            }`}>
                 {loading ? (
-                    <div className="col-span-3 flex justify-center py-8">
+                    <div className={`${bare ? 'col-span-4' : 'col-span-3'} flex justify-center py-8`}>
                         <Loader2 className="h-6 w-6 animate-spin text-emerald-500" />
                     </div>
                 ) : (
@@ -82,7 +104,7 @@ export default function GifPicker({ onSelected }: GifPickerProps) {
                 )}
             </div>
 
-            <div className="mt-2 text-[10px] text-zinc-600 text-center">
+            <div className={`text-[10px] text-zinc-600 text-center ${docked ? 'mt-2 flex-shrink-0' : 'mt-2'}`}>
                 {t('poweredByGiphy')}
             </div>
         </div>

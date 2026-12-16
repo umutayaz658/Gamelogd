@@ -37,15 +37,36 @@ export default function ToastOverlay({ bottomInset }: ToastOverlayProps) {
       style={{ position: 'absolute', left: 16, right: 16, bottom: bottomInset + 16, gap: 10, alignItems: 'flex-end' }}
     >
       {toasts.map((toast) => (
+        // Plain style object, not className — a className on reanimated's prebuilt
+        // Animated.View silently no-ops here (the box rendered with no background/
+        // padding/row-layout at all, just the raw icon color showing against a blank
+        // white surface), so this is hardcoded rather than re-chased through the
+        // interop layer, same defensive-fix precedent used elsewhere in this app.
         <Animated.View
           key={toast.id}
           entering={SlideInRight.duration(220)}
           exiting={FadeOut.duration(150)}
-          style={{ width: '100%', maxWidth: 320, borderColor: BORDER_COLORS[toast.type] }}
-          className="flex-row items-start gap-3 rounded-xl border bg-zinc-900 px-4 py-3.5 shadow-lg"
+          style={{
+            width: '100%',
+            maxWidth: 320,
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: 12,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: BORDER_COLORS[toast.type],
+            backgroundColor: '#18181b',
+            paddingHorizontal: 16,
+            paddingVertical: 14,
+            shadowColor: '#000',
+            shadowOpacity: 0.3,
+            shadowRadius: 8,
+            shadowOffset: { width: 0, height: 4 },
+            elevation: 6,
+          }}
         >
           {ICONS[toast.type]}
-          <Text className="flex-1 text-sm font-medium leading-snug text-zinc-200">{toast.message}</Text>
+          <Text style={{ flex: 1, fontSize: 14, fontWeight: '500', lineHeight: 20, color: '#e4e4e7' }}>{toast.message}</Text>
           <Pressable onPress={() => dismiss(toast.id)} hitSlop={8}>
             <X size={16} color="#71717a" />
           </Pressable>

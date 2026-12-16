@@ -13,6 +13,18 @@ def get_user_from_token(token_key):
         return None
 
 @database_sync_to_async
+def is_conversation_participant(user, conversation_id):
+    # Mirrors ConversationViewSet.get_queryset's own "active membership" definition —
+    # a declined/left/blocked row means this user shouldn't see anything from this
+    # conversation anymore, including its live events. Checked on every join so a
+    # client can't listen in on a conversation it only used to belong to (or never did)
+    # by guessing an id — the only authorization boundary this consumer has.
+    from api.models import ConversationMember
+    return ConversationMember.objects.filter(
+        conversation_id=conversation_id, user=user
+    ).exclude(status__in=['declined', 'left', 'blocked']).exists()
+
+@database_sync_to_async
 def get_unread_counts(user):
     from api.models import Message, Notification
     unread_messages = Message.objects.filter(
@@ -49,6 +61,10 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
             return
 
         self.group_name = f"user_{self.user.id}"
+        # Conversation rooms this connection has joined via `join_conversation` — tracked
+        # here (not just relying on the channel layer) so disconnect() knows exactly which
+        # groups to clean up; Channels doesn't expose "list my current groups" otherwise.
+        self.joined_conversations = set()
 
         # Join room group
         await self.channel_layer.group_add(
@@ -73,9 +89,17 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
                 self.group_name,
                 self.channel_name
             )
+        # Also leave every conversation room this connection joined — without this, a
+        # channel layer group would keep "remembering" a stale channel_name forever (Redis
+        # has no TTL on group membership here), and a future group_send could error trying
+        # to deliver to a channel that no longer exists.
+        for conversation_id in getattr(self, 'joined_conversations', ()):
+            await self.channel_layer.group_discard(
+                f"conversation_{conversation_id}",
+                self.channel_name
+            )
 
     async def receive_json(self, content):
-        # Handle messages sent from client if needed (e.g. client wants to force-refresh counts)
         action = content.get('action')
         if action == 'refresh_counts':
             counts = await get_unread_counts(self.user)
@@ -84,6 +108,48 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
                 "messages": counts["messages"],
                 "notifications": counts["notifications"]
             })
+        elif action == 'join_conversation':
+            await self._join_conversation(content.get('conversation_id'))
+        elif action == 'leave_conversation':
+            await self._leave_conversation(content.get('conversation_id'))
+        elif action == 'typing':
+            await self._handle_typing(content.get('conversation_id'), bool(content.get('is_typing')))
+
+    async def _join_conversation(self, conversation_id):
+        if conversation_id is None:
+            return
+        # Authorization check — see is_conversation_participant's own comment. Silently
+        # ignored (no error payload) rather than closing the socket: a stale conversation
+        # id from a client that raced a leave/block shouldn't kill an otherwise-healthy
+        # connection still used for notification counts.
+        if not await is_conversation_participant(self.user, conversation_id):
+            return
+        group = f"conversation_{conversation_id}"
+        await self.channel_layer.group_add(group, self.channel_name)
+        self.joined_conversations.add(conversation_id)
+
+    async def _leave_conversation(self, conversation_id):
+        if conversation_id is None or conversation_id not in self.joined_conversations:
+            return
+        await self.channel_layer.group_discard(f"conversation_{conversation_id}", self.channel_name)
+        self.joined_conversations.discard(conversation_id)
+
+    async def _handle_typing(self, conversation_id, is_typing):
+        # Only relayed to a room this connection has actually (authorized-ly) joined —
+        # otherwise a client could announce "typing" into a conversation it was never
+        # let into, bypassing the same check join_conversation enforces.
+        if conversation_id is None or conversation_id not in self.joined_conversations:
+            return
+        await self.channel_layer.group_send(
+            f"conversation_{conversation_id}",
+            {
+                "type": "typing_event",
+                "conversation_id": conversation_id,
+                "user_id": self.user.id,
+                "is_typing": is_typing,
+                "sender_channel_name": self.channel_name,
+            },
+        )
 
     async def update_counts(self, event):
         # Receive update_counts event from group (triggered by signals)
@@ -93,6 +159,30 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
             "type": "counts",
             "messages": counts["messages"],
             "notifications": counts["notifications"]
+        })
+
+    async def conversation_event(self, event):
+        # Thin pass-through for every message.* event type (new/edited/deleted/reaction/
+        # pinned/unpinned/read) — broadcast_conversation_event (below) builds the full
+        # payload already, this just forwards it as-is to the client.
+        await self.send_json(event["payload"])
+
+    async def conversation_summary(self, event):
+        # Inbox-level nudge sent to a participant's own user_{id} group (not the
+        # conversation_{id} room) — lets the conversations LIST update live even for a
+        # participant who doesn't currently have that thread open/joined.
+        await self.send_json(event["payload"])
+
+    async def typing_event(self, event):
+        # Never echo a user's own typing event back to their own connection — web's (and
+        # mobile's) UI only ever shows *other* participants typing.
+        if event.get("sender_channel_name") == self.channel_name:
+            return
+        await self.send_json({
+            "type": "typing",
+            "conversation_id": event["conversation_id"],
+            "user_id": event["user_id"],
+            "is_typing": event["is_typing"],
         })
 
 def send_user_update(user_id):
@@ -105,5 +195,42 @@ def send_user_update(user_id):
             {
                 "type": "update_counts"
             }
+        )
+
+def broadcast_conversation_event(conversation_id, event_type, payload):
+    """Push a live event (message.new/edited/deleted/reaction/pinned/unpinned/read) to
+    every connection currently joined to this conversation's room. `payload` should
+    already be the full JSON-serializable dict to send to the client (views.py builds
+    this from the same serializers REST responses use, so the shape matches exactly)."""
+    from channels.layers import get_channel_layer
+    from asgiref.sync import async_to_sync
+    channel_layer = get_channel_layer()
+    if not channel_layer:
+        return
+    async_to_sync(channel_layer.group_send)(
+        f"conversation_{conversation_id}",
+        {
+            "type": "conversation_event",
+            "payload": {"type": event_type, "conversation_id": conversation_id, **payload},
+        },
+    )
+
+def broadcast_conversation_summary(user_ids, payload):
+    """Lightweight "your conversation list changed" nudge, sent to each listed user's own
+    user_{id} group (not the conversation room) — reaches a participant even if they
+    don't currently have this conversation open/joined, which is what lets the inbox
+    screen reorder/update live instead of only the open thread."""
+    from channels.layers import get_channel_layer
+    from asgiref.sync import async_to_sync
+    channel_layer = get_channel_layer()
+    if not channel_layer:
+        return
+    for user_id in user_ids:
+        async_to_sync(channel_layer.group_send)(
+            f"user_{user_id}",
+            {
+                "type": "conversation_summary",
+                "payload": {"type": "conversation.updated", **payload},
+            },
         )
 

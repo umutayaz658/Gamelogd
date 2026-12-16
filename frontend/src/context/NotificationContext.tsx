@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from 'react';
 import useSWR from 'swr';
 import api, { fetcher } from '@/lib/api';
 import { useAuth } from './AuthContext';
@@ -9,6 +9,16 @@ import Cookies from 'js-cookie';
 interface Counts {
     messages: number;
     notifications: number;
+}
+
+// Every non-`counts` payload the /ws/updates/ socket can push (Faz 5's per-conversation
+// realtime layer, see backend/api/consumers.py) — message.new/edited/deleted/reaction/
+// pinned/unpinned/read, conversation.updated (inbox-list nudge), and typing. Left as a
+// loose shape rather than one union per type: callers (messages/page.tsx,
+// MessagesDrawer.tsx) narrow on `.type` themselves, this context only routes the message.
+interface ConversationSocketEvent {
+    type: string;
+    [key: string]: unknown;
 }
 
 interface NotificationContextType {
@@ -21,6 +31,12 @@ interface NotificationContextType {
     // global Navbar/MobileTabBar singletons know to hide themselves.
     isChatFullscreen: boolean;
     setChatFullscreen: (value: boolean) => void;
+    // Faz 5: lets messages/page.tsx (and MessagesDrawer.tsx) join/leave a conversation's
+    // live-event room and send typing pings through this same shared socket, and
+    // subscribe to whatever it receives back (message.*/conversation.updated/typing) —
+    // see consumers.py's join_conversation/leave_conversation/typing actions.
+    sendSocketMessage: (payload: Record<string, unknown>) => void;
+    subscribeToConversationEvents: (handler: (event: ConversationSocketEvent) => void) => () => void;
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
@@ -43,6 +59,25 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     const fetchCounts = useCallback(async () => {
         await mutate();
     }, [mutate]);
+
+    // Refs, not state — neither needs to trigger a re-render, and a ref survives the
+    // reconnect loop's repeated connectWS() calls without re-running the effect.
+    const socketRef = useRef<WebSocket | null>(null);
+    const subscribersRef = useRef<Set<(event: ConversationSocketEvent) => void>>(new Set());
+
+    const sendSocketMessage = useCallback((payload: Record<string, unknown>) => {
+        const socket = socketRef.current;
+        if (socket && socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify(payload));
+        }
+    }, []);
+
+    const subscribeToConversationEvents = useCallback((handler: (event: ConversationSocketEvent) => void) => {
+        subscribersRef.current.add(handler);
+        return () => {
+            subscribersRef.current.delete(handler);
+        };
+    }, []);
 
     useEffect(() => {
         if (!user) return;
@@ -74,12 +109,17 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
             }
 
             socket = new WebSocket(wsUrl);
+            socketRef.current = socket;
 
             socket.onmessage = (event) => {
                 try {
                     const payload = JSON.parse(event.data);
                     if (payload.type === 'counts') {
                         mutate({ messages: payload.messages, notifications: payload.notifications }, { revalidate: false });
+                    } else {
+                        // message.*/conversation.updated/typing — not this context's concern
+                        // beyond routing it to whoever's listening (the messages page/drawer).
+                        subscribersRef.current.forEach((handler) => handler(payload));
                     }
                 } catch (err) {
                     console.error('[WebSocket] Error parsing message:', err);
@@ -87,6 +127,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
             };
 
             socket.onclose = () => {
+                if (socketRef.current === socket) {
+                    socketRef.current = null;
+                }
                 if (!isClosedIntentionally) {
                     reconnectTimeout = setTimeout(() => {
                         connectWS();
@@ -114,6 +157,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
             if (socket) {
                 socket.close();
             }
+            socketRef.current = null;
             if (reconnectTimeout) {
                 clearTimeout(reconnectTimeout);
             }
@@ -142,8 +186,19 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         markMessagesRead,
         markNotificationsRead,
         isChatFullscreen,
-        setChatFullscreen
-    }), [unreadMessages, unreadNotifications, fetchCounts, markMessagesRead, markNotificationsRead, isChatFullscreen]);
+        setChatFullscreen,
+        sendSocketMessage,
+        subscribeToConversationEvents,
+    }), [
+        unreadMessages,
+        unreadNotifications,
+        fetchCounts,
+        markMessagesRead,
+        markNotificationsRead,
+        isChatFullscreen,
+        sendSocketMessage,
+        subscribeToConversationEvents,
+    ]);
 
     return (
         <NotificationContext.Provider value={value}>

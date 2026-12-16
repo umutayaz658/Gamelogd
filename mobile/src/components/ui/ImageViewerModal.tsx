@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { SvgUri } from 'react-native-svg';
 import { ChevronLeft, ChevronRight, RotateCw, X, ZoomIn, ZoomOut } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Image } from '@/components/ui/Image';
-import { isUiAvatarsFallback } from '@/components/ui/Avatar';
 
 interface ImageViewerModalProps {
   visible: boolean;
@@ -153,22 +151,14 @@ export default function ImageViewerModal({ visible, onClose, images, initialInde
                 container so there's nothing BELOW it left unhandled in the meantime. */}
             <Pressable onPress={() => {}} style={displaySize ?? { flex: 1, width: '100%' }}>
               <Animated.View style={[{ flex: 1 }, animatedImageStyle]}>
-                {/* expo-image has no remote-SVG decoder (garbles/mis-colors/mis-aligns it
-                    instead of erroring) — same issue Avatar.tsx works around for feed/
-                    profile avatars, needed here too since this viewer is also how
-                    ProfileHeader opens a tapped avatar at full size. */}
-                {isUiAvatarsFallback(images[currentIndex]) ? (
-                  <SvgUri uri={images[currentIndex]} width="100%" height="100%" />
-                ) : (
-                  <Image
-                    source={{ uri: images[currentIndex] }}
-                    style={{ flex: 1 }}
-                    contentFit={square ? 'cover' : 'contain'}
-                    onLoad={(e) => {
-                      if (!square) setNaturalSize({ width: e.source.width, height: e.source.height });
-                    }}
-                  />
-                )}
+                <Image
+                  source={{ uri: images[currentIndex] }}
+                  style={{ flex: 1 }}
+                  contentFit={square ? 'cover' : 'contain'}
+                  onLoad={(e) => {
+                    if (!square) setNaturalSize({ width: e.source.width, height: e.source.height });
+                  }}
+                />
               </Animated.View>
             </Pressable>
           </View>

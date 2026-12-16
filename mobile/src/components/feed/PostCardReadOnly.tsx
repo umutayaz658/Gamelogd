@@ -668,6 +668,9 @@ export default function PostCardReadOnly({ post, showAbsoluteTimestamp, reposted
         onClose={() => setShareMenuVisible(false)}
         anchor={shareMenuAnchor}
         url={`${process.env.EXPO_PUBLIC_WEB_URL}/${post.user.username}/status/${post.id}`}
+        itemType="post"
+        itemId={post.id}
+        title={post.content?.slice(0, 50) || 'Post'}
       />
     </Pressable>
   );

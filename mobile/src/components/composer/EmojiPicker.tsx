@@ -20,6 +20,12 @@ type EmojiEntry = EmojisByCategory['data'][number];
 
 interface EmojiPickerProps {
   onSelected: (emoji: string) => void;
+  /** Fills its parent edge-to-edge instead of the default fixed 300x320 floating-popover
+   * card — the messaging thread screen docks this flush above the composer like a
+   * keyboard (own container provides the height) rather than going through
+   * ComposerPopover's floating Modal. */
+  docked?: boolean;
+  numColumns?: number;
 }
 
 const CATEGORIES = emojisByCategory as EmojisByCategory[];
@@ -37,10 +43,9 @@ const CATEGORY_ICONS: Partial<Record<EmojisByCategory['title'], LucideIcon>> = {
 };
 
 const MAX_SEARCH_RESULTS = 100;
-const NUM_COLUMNS = 7;
 const ITEM_HEIGHT = 40;
 
-export default function EmojiPicker({ onSelected }: EmojiPickerProps) {
+export default function EmojiPicker({ onSelected, docked = false, numColumns = 7 }: EmojiPickerProps) {
   // activeCategory drives the tab row (cheap: 9 small icons) and updates the instant the
   // user taps, so the tap always gets an immediate visual response. renderedCategory
   // drives the actual grid and lags one animation frame behind on purpose — rendering
@@ -102,25 +107,31 @@ export default function EmojiPicker({ onSelected }: EmojiPickerProps) {
   const getItemLayout = useCallback(
     (_data: ArrayLike<EmojiEntry> | null | undefined, index: number) => ({
       length: ITEM_HEIGHT,
-      offset: ITEM_HEIGHT * Math.floor(index / NUM_COLUMNS),
+      offset: ITEM_HEIGHT * Math.floor(index / numColumns),
       index,
     }),
-    []
+    [numColumns]
   );
 
   return (
-    <View className="overflow-hidden rounded-xl border border-zinc-700" style={{ width: 300, height: 320 }}>
-      <View className="border-b border-zinc-800 bg-zinc-900 p-2">
-        <View className="flex-row items-center gap-2 rounded-lg bg-zinc-950 px-2.5 py-1.5">
-          <Search size={14} color="#71717a" />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder={strings.searchEmoji}
-            placeholderTextColor="#71717a"
-            className="flex-1 text-sm text-zinc-200"
-          />
+    <View
+      className={`bg-zinc-900 ${docked ? 'flex-1' : 'overflow-hidden rounded-xl border border-zinc-800'}`}
+      style={docked ? undefined : { width: 300, height: 320 }}
+    >
+      {/* Same markup/classNames as GifPicker.tsx's search row on purpose — it used to be a
+          taller bordered card with an inner pill, visibly bigger than GifPicker's search
+          box despite sitting right next to it when switching between the two. */}
+      <View className="relative mx-4 mt-4 mb-3 justify-center">
+        <View className="absolute left-3 z-10">
+          <Search size={16} color="#71717a" />
         </View>
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder={strings.searchEmoji}
+          placeholderTextColor="#71717a"
+          className="rounded-lg border border-zinc-800 bg-zinc-950 py-2 pl-10 pr-4 text-sm text-zinc-200"
+        />
       </View>
 
       {!search.trim() && (
@@ -142,13 +153,14 @@ export default function EmojiPicker({ onSelected }: EmojiPickerProps) {
       )}
 
       <FlatList
+        key={numColumns}
         ref={listRef}
         data={results}
         keyExtractor={keyExtractor}
-        numColumns={NUM_COLUMNS}
+        numColumns={numColumns}
         getItemLayout={getItemLayout}
-        initialNumToRender={NUM_COLUMNS * 4}
-        maxToRenderPerBatch={NUM_COLUMNS * 3}
+        initialNumToRender={numColumns * 4}
+        maxToRenderPerBatch={numColumns * 3}
         windowSize={5}
         className="flex-1 bg-zinc-900"
         contentContainerStyle={{ padding: 6 }}

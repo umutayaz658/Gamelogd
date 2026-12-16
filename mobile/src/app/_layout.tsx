@@ -10,6 +10,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { AnonBannerProvider } from '@/context/AnonBannerContext';
 import { ToastProvider } from '@/context/ToastContext';
 import { NotificationProvider } from '@/context/NotificationContext';
+import { RealtimeSocketProvider } from '@/lib/realtimeSocket';
 import { AuthGateProvider } from '@/context/AuthGateContext';
 import { PostModalProvider } from '@/context/PostModalContext';
 import { ReplyModalProvider } from '@/context/ReplyModalContext';
@@ -42,20 +43,22 @@ export default function RootLayout() {
         <StatusBar style="light" />
         <ToastProvider>
           <AuthProvider>
-            <NotificationProvider>
-              <AuthGateProvider>
-                <PostModalProvider>
-                  <ReplyModalProvider>
-                    <AnonBannerProvider>
-                      <GuardedSlot />
-                    </AnonBannerProvider>
-                    <AuthRequiredPrompt />
-                    <PostModal />
-                    <ReplyQuoteModal />
-                  </ReplyModalProvider>
-                </PostModalProvider>
-              </AuthGateProvider>
-            </NotificationProvider>
+            <RealtimeSocketProvider>
+              <NotificationProvider>
+                <AuthGateProvider>
+                  <PostModalProvider>
+                    <ReplyModalProvider>
+                      <AnonBannerProvider>
+                        <GuardedSlot />
+                      </AnonBannerProvider>
+                      <AuthRequiredPrompt />
+                      <PostModal />
+                      <ReplyQuoteModal />
+                    </ReplyModalProvider>
+                  </PostModalProvider>
+                </AuthGateProvider>
+              </NotificationProvider>
+            </RealtimeSocketProvider>
           </AuthProvider>
         </ToastProvider>
       </SafeAreaProvider>

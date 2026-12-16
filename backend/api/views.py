@@ -59,6 +59,26 @@ def _message_requires_request(sender, target_user):
     return not follows_either_way
 
 
+def mark_conversation_read(user, conversation_id):
+    """Shared by MessageViewSet.list's legacy "viewing marks read" side effect and the
+    explicit mark-read action below — both need the exact same read + broadcast behavior,
+    not two copies that could drift. Returns the ids that were actually flipped (may be
+    empty, callers should skip broadcasting if so)."""
+    from api.models import Message
+    unread_ids = list(Message.objects.filter(
+        conversation_id=conversation_id,
+        is_read=False
+    ).exclude(sender=user).values_list('id', flat=True))
+    if unread_ids:
+        Message.objects.filter(id__in=unread_ids).update(is_read=True)
+        from api.consumers import broadcast_conversation_event
+        broadcast_conversation_event(int(conversation_id), 'message.read', {
+            'message_ids': unread_ids,
+            'read_by': user.id,
+        })
+    return unread_ids
+
+
 class CustomAuthToken(ObtainAuthToken):
     # Root cause this used to hit: every successful login unconditionally set the httpOnly
     # auth_token cookie (set_auth_cookie below), but React Native's native HTTP stack
@@ -2303,6 +2323,17 @@ class ConversationViewSet(viewsets.ModelViewSet):
         conversation.save()
         return Response({'status': 'success', 'message': 'You left the group'})
 
+    @action(detail=True, methods=['post'], url_path='mark-read')
+    def mark_read(self, request, pk=None):
+        """Faz 5: explicit "I'm looking at this conversation" signal — used by the
+        realtime client when a message.new event arrives for the thread it currently has
+        open, now that reading no longer happens as a side effect of a 3-second poll.
+        `GET /messages/` still does the same thing too (mark_conversation_read is shared),
+        kept for any caller still relying on that for the very first page load."""
+        conversation = self.get_object()
+        mark_conversation_read(request.user, conversation.id)
+        return Response({'status': 'success'})
+
     @action(detail=True, methods=['post'], url_path='accept-invite')
     def accept_invite(self, request, pk=None):
         conversation = self.get_object()
@@ -2334,6 +2365,11 @@ class ConversationViewSet(viewsets.ModelViewSet):
                     target=conversation,
                     notification_type='message_request_accepted',
                 )
+            from api.consumers import broadcast_conversation_summary
+            broadcast_conversation_summary([member.invited_by_id], {
+                'conversation_id': conversation.id,
+                'member_status': 'accepted',
+            })
 
         return Response({"status": "success", "message": "Joined the conversation"})
 
@@ -2347,6 +2383,12 @@ class ConversationViewSet(viewsets.ModelViewSet):
         member.save()
         conversation.participants.remove(request.user)
         conversation.save()
+        if member.invited_by_id:
+            from api.consumers import broadcast_conversation_summary
+            broadcast_conversation_summary([member.invited_by_id], {
+                'conversation_id': conversation.id,
+                'member_status': 'declined',
+            })
         return Response({"status": "success", "message": "Declined group invitation"})
 
     @action(detail=True, methods=['post'], url_path='block-group')
@@ -2550,11 +2592,9 @@ class MessageViewSet(viewsets.ModelViewSet):
             serializer = self.get_serializer(combined, many=True)
             return Response({'results': serializer.data, 'has_more': has_more})
 
-        # Mark unread messages from other users as read
-        Message.objects.filter(
-            conversation_id=conversation_id,
-            is_read=False
-        ).exclude(sender=request.user).update(is_read=True)
+        # Mark unread messages from other users as read (legacy side effect of viewing
+        # the list — see mark_conversation_read, also the explicit mark-read action below).
+        mark_conversation_read(request.user, conversation_id)
 
         # Bounded pagination — a chat's full history used to be refetched on every single
         # 3-second poll (unbounded, ever-growing payload). Three modes, all ordered oldest-
@@ -2615,10 +2655,30 @@ class MessageViewSet(viewsets.ModelViewSet):
                 from rest_framework.exceptions import ValidationError
                 raise ValidationError("Unsupported file format. Allowed formats: jpg, jpeg, png, gif, webp.")
         message = serializer.save(sender=self.request.user)
-        
+
         # Update conversation timestamp
         conversation.updated_at = timezone.now()
         conversation.save(update_fields=['updated_at'])
+
+        # Faz 5 realtime: push the full message to anyone with this thread open, plus a
+        # lightweight inbox-list nudge to every other participant (even one who doesn't
+        # currently have this conversation open/joined) — see consumers.py's
+        # broadcast_conversation_event/broadcast_conversation_summary for why these are
+        # two separate broadcasts (thread-level room vs. each participant's own user room).
+        from api.consumers import broadcast_conversation_event, broadcast_conversation_summary
+        broadcast_conversation_event(conversation.id, 'message.new', {'message': self.get_serializer(message).data})
+        other_participant_ids = list(
+            conversation.participants.exclude(id=self.request.user.id).values_list('id', flat=True)
+        )
+        if other_participant_ids:
+            broadcast_conversation_summary(other_participant_ids, {
+                'conversation_id': conversation.id,
+                'last_message': {
+                    'content': message.content,
+                    'created_at': message.created_at.isoformat(),
+                    'sender_username': message.sender.username,
+                },
+            })
 
     @action(detail=True, methods=['post'], url_path='react')
     def react(self, request, pk=None):
@@ -2638,6 +2698,8 @@ class MessageViewSet(viewsets.ModelViewSet):
             action_performed = 'added'
             
         serializer = self.get_serializer(message)
+        from api.consumers import broadcast_conversation_event
+        broadcast_conversation_event(message.conversation_id, 'message.reaction', {'message': serializer.data})
         return Response({
             "status": "success",
             "action": action_performed,
@@ -2674,6 +2736,12 @@ class MessageViewSet(viewsets.ModelViewSet):
                 oldest.save(update_fields=['is_pinned', 'pinned_at'])
 
         serializer = self.get_serializer(message)
+        from api.consumers import broadcast_conversation_event
+        broadcast_conversation_event(
+            message.conversation_id,
+            'message.pinned' if message.is_pinned else 'message.unpinned',
+            {'message': serializer.data, 'evicted_message_id': evicted_message_id},
+        )
         return Response({
             "status": "success",
             "is_pinned": message.is_pinned,
@@ -2702,8 +2770,10 @@ class MessageViewSet(viewsets.ModelViewSet):
         message.is_edited = True
         message.edited_at = timezone.now()
         message.save()
-        
+
         serializer = self.get_serializer(message)
+        from api.consumers import broadcast_conversation_event
+        broadcast_conversation_event(message.conversation_id, 'message.edited', {'message': serializer.data})
         return Response(serializer.data)
 
     def update(self, request, *args, **kwargs):
@@ -2726,8 +2796,10 @@ class MessageViewSet(viewsets.ModelViewSet):
         message.is_edited = True
         message.edited_at = timezone.now()
         message.save()
-        
+
         serializer = self.get_serializer(message)
+        from api.consumers import broadcast_conversation_event
+        broadcast_conversation_event(message.conversation_id, 'message.edited', {'message': serializer.data})
         return Response(serializer.data)
 
     def partial_update(self, request, *args, **kwargs):
@@ -2740,6 +2812,8 @@ class MessageViewSet(viewsets.ModelViewSet):
         message.is_deleted = True
         message.content = "This message was deleted"
         message.save()
+        from api.consumers import broadcast_conversation_event
+        broadcast_conversation_event(message.conversation_id, 'message.deleted', {'message_id': message.id})
         return Response({"status": "success", "message": "Message deleted"})
 
 from api.models import LibraryEntry

@@ -53,8 +53,17 @@ services:
       - WATCHPACK_POLLING=true
       - API_INTERNAL_URL=http://backend:8000/api
       # Browser-visible API base — requests from the user's browser go to the host-mapped
-      # port, not the compose-internal hostname (see frontend/.env.example).
-      - NEXT_PUBLIC_API_URL=http://localhost:8000/api
+      # port, not the compose-internal hostname (see frontend/.env.example). This
+      # `environment:` block overrides frontend/.env.local entirely (compose-injected
+      # process.env vars win over a container's own .env file), so a LAN IP set here (not
+      # in .env.local) is what's actually needed to test the web app's mobile view on a
+      # real phone. Defaults to localhost — anyone else running `docker-compose up` gets a
+      # working setup out of the box. For LAN testing, set FRONTEND_API_HOST in an
+      # uncommitted root `.env` (gitignored) instead of editing this file: e.g.
+      # `FRONTEND_API_HOST=10.233.23.47`, keeping it in sync with backend/.env's
+      # DJANGO_ALLOWED_HOSTS/DJANGO_EXTRA_CORS_ORIGINS and mobile/.env's
+      # EXPO_PUBLIC_API_URL for that same IP.
+      - NEXT_PUBLIC_API_URL=http://${FRONTEND_API_HOST:-localhost}:8000/api
       - NEXT_PUBLIC_AUTH_MODE=header
 
 volumes:

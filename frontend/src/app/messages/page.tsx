@@ -4,8 +4,8 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Navbar from "@/components/Navbar";
 import { 
-    Search, Plus, MoreVertical, Phone, Video, Info, 
-    Image as ImageIcon, Send, Smile, Loader2, Bell, BellOff, 
+    Search, Plus, MoreVertical, MoreHorizontal, Phone, Video, Info,
+    Image as ImageIcon, Send, Smile, Loader2, Bell, BellOff,
     LogOut, UserPlus, UserMinus, Shield, FileImage, X, Check, Edit2, CornerUpLeft,
     Ban, Trash2, Pin, PinOff, Flag, CheckCheck, MailQuestion
 } from 'lucide-react';
@@ -15,6 +15,7 @@ import { getImageUrl, formatHandle, wrapInParens } from '@/lib/utils';
 import NewChatModal from '@/components/NewChatModal';
 import { useNotifications } from '@/context/NotificationContext';
 import GifPicker from '@/components/GifPicker';
+import MobileEmojiPicker from '@/components/MobileEmojiPicker';
 import EmojiPicker, { EmojiClickData, Theme } from 'emoji-picker-react';
 import Link from 'next/link';
 import ConfirmModal from '@/components/ui/ConfirmModal';
@@ -237,12 +238,14 @@ function MessageAttachment({ msg }: { msg: Message }) {
 
 function ReactionButton({ msg, onReact }: { msg: Message; onReact: (msgId: number, emoji: string) => void }) {
     const [isOpen, setIsOpen] = useState(false);
+    const [showFullPicker, setShowFullPicker] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
                 setIsOpen(false);
+                setShowFullPicker(false);
             }
         };
         document.addEventListener('mousedown', handleClickOutside);
@@ -278,6 +281,113 @@ function ReactionButton({ msg, onReact }: { msg: Message; onReact: (msgId: numbe
                             {emoji}
                         </button>
                     ))}
+                    <button
+                        type="button"
+                        onClick={() => { setShowFullPicker(true); setIsOpen(false); }}
+                        className="hover:scale-125 active:scale-95 transition-transform p-0.5 text-zinc-500 hover:text-white"
+                        title="More emoji"
+                    >
+                        <MoreHorizontal className="h-4 w-4" />
+                    </button>
+                </div>
+            )}
+            {showFullPicker && (
+                <div className={`absolute bottom-8 z-40 shadow-2xl rounded-xl overflow-hidden border border-zinc-700 bg-zinc-900 ${
+                    msg.is_me ? 'right-0' : 'left-0'
+                }`}>
+                    <EmojiPicker
+                        onEmojiClick={(data) => { onReact(msg.id, data.emoji); setShowFullPicker(false); }}
+                        theme={Theme.DARK}
+                        lazyLoadEmojis={true}
+                        skinTonesDisabled={true}
+                        previewConfig={{ showPreview: false }}
+                        width={300}
+                        height={380}
+                    />
+                </div>
+            )}
+        </div>
+    );
+}
+
+// Replaces the old right-click context menu (Edit/Pin/Delete) — desktop right-click is
+// now left as the browser's own normal menu, per explicit request; this "..." button is
+// the real trigger instead, matching the reaction/reply buttons right next to it. Opens
+// upward or downward depending on which has more room, right-edge aligned to its own
+// button (not the message bubble), same measured-anchor pattern as ReactionButton above.
+function MessageActionsMenu({
+    msg,
+    canEdit,
+    onEdit,
+    onPin,
+    onDelete,
+}: {
+    msg: Message;
+    canEdit: boolean;
+    onEdit: () => void;
+    onPin: () => void;
+    onDelete: () => void;
+}) {
+    const { t } = useTranslation();
+    const [isOpen, setIsOpen] = useState(false);
+    const [openUpward, setOpenUpward] = useState(false);
+    const containerRef = useRef<HTMLDivElement>(null);
+    const buttonRef = useRef<HTMLButtonElement>(null);
+
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+                setIsOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    const handleToggle = () => {
+        if (!isOpen && buttonRef.current) {
+            const rect = buttonRef.current.getBoundingClientRect();
+            setOpenUpward(window.innerHeight - rect.bottom < rect.top);
+        }
+        setIsOpen(prev => !prev);
+    };
+
+    return (
+        <div className="relative" ref={containerRef}>
+            <button
+                ref={buttonRef}
+                type="button"
+                onClick={handleToggle}
+                className="p-1 rounded-full text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 transition-all focus:outline-none"
+                title="More"
+            >
+                <MoreHorizontal className="h-4 w-4" />
+            </button>
+            {isOpen && (
+                <div className={`absolute right-0 ${openUpward ? 'bottom-full mb-1' : 'top-full mt-1'} z-30 bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl py-1 min-w-[160px] animate-in fade-in zoom-in-95 duration-100`}>
+                    {canEdit && (
+                        <button
+                            onClick={() => { onEdit(); setIsOpen(false); }}
+                            className="w-full px-4 py-2 text-left text-sm text-zinc-200 hover:bg-zinc-800 flex items-center gap-2.5 transition-colors"
+                        >
+                            <Edit2 className="h-3.5 w-3.5" />
+                            {t('editMessage')}
+                        </button>
+                    )}
+                    <button
+                        onClick={() => { onPin(); setIsOpen(false); }}
+                        className="w-full px-4 py-2 text-left text-sm text-zinc-200 hover:bg-zinc-800 flex items-center gap-2.5 transition-colors"
+                    >
+                        {msg.is_pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+                        {msg.is_pinned ? t('unpinMessage') : t('pinMessage')}
+                    </button>
+                    <button
+                        onClick={() => { onDelete(); setIsOpen(false); }}
+                        className="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-zinc-800 flex items-center gap-2.5 transition-colors"
+                    >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        {t('deleteMessage')}
+                    </button>
                 </div>
             )}
         </div>
@@ -287,13 +397,34 @@ function ReactionButton({ msg, onReact }: { msg: Message; onReact: (msgId: numbe
 function MessagesContent() {
     const { user, login } = useAuth();
     const router = useRouter();
-    const { markMessagesRead, setChatFullscreen } = useNotifications();
+    const { markMessagesRead, setChatFullscreen, sendSocketMessage, subscribeToConversationEvents } = useNotifications();
     const searchParams = useSearchParams();
     const initialChatId = searchParams.get('chatId');
     const { t, language } = useTranslation();
     const toast = useToast();
     const confirm = useConfirm();
     const isMobile = useIsMobile();
+
+    // Pushes the composer up above the real on-screen keyboard on mobile browsers —
+    // `visualViewport` is the only cross-browser signal for this (no DOM event exists
+    // for "keyboard opened" the way RN's Keyboard API has one). Needs a real phone to
+    // verify: browser devtools device emulation doesn't summon an actual on-screen
+    // keyboard, so `visualViewport` never reports a height change there.
+    const [mobileKeyboardInset, setMobileKeyboardInset] = useState(0);
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.visualViewport) return;
+        const vv = window.visualViewport;
+        const handleViewportResize = () => {
+            setMobileKeyboardInset(Math.max(0, window.innerHeight - vv.height - vv.offsetTop));
+        };
+        vv.addEventListener('resize', handleViewportResize);
+        vv.addEventListener('scroll', handleViewportResize);
+        handleViewportResize();
+        return () => {
+            vv.removeEventListener('resize', handleViewportResize);
+            vv.removeEventListener('scroll', handleViewportResize);
+        };
+    }, []);
 
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [conversationSearchQuery, setConversationSearchQuery] = useState('');
@@ -305,6 +436,8 @@ function MessagesContent() {
     const [pinnedMessages, setPinnedMessages] = useState<Message[]>([]);
     const [activePinIndex, setActivePinIndex] = useState(0);
     const [inputText, setInputText] = useState('');
+    const typingStopTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const isTypingRef = useRef(false);
     const [isLoading, setIsLoading] = useState(true);
     const [isMessagesLoading, setIsMessagesLoading] = useState(false);
     const [isNewChatOpen, setIsNewChatOpen] = useState(false);
@@ -345,17 +478,20 @@ function MessagesContent() {
     const [replyingTo, setReplyingTo] = useState<Message | null>(null);
 
     // Search in conversation
-    const [showSearchMessages, setShowSearchMessages] = useState(false);
     const [searchMessagesQuery, setSearchMessagesQuery] = useState('');
     const [searchResults, setSearchResults] = useState<Message[]>([]);
 
-    // Message context menu
-    const [contextMenu, setContextMenu] = useState<{ x: number; y: number; msg: Message } | null>(null);
     const [editingMessage, setEditingMessage] = useState<Message | null>(null);
-    const [editContent, setEditContent] = useState('');
 
     // Mobile long-press message action sheet (touch equivalent of hover-reveal + right-click menu)
     const [mobileActionMsg, setMobileActionMsg] = useState<Message | null>(null);
+    // True for the duration of the exit animation only — the sheet stays mounted (see
+    // `mobileActionMsg || isClosingSheet` below) until `onAnimationEnd` actually clears
+    // mobileActionMsg, since React would otherwise unmount it the instant state changes,
+    // never letting the CSS exit animation play at all.
+    const [isClosingSheet, setIsClosingSheet] = useState(false);
+    const closeActionSheet = () => setIsClosingSheet(true);
+    const [mobileReactionTargetId, setMobileReactionTargetId] = useState<number | null>(null);
     const longPressTimer = useRef<NodeJS.Timeout | null>(null);
 
     // Pin banner long-press-to-unpin (mobile) — desktop uses a hover-reveal unpin button instead
@@ -390,6 +526,11 @@ function MessagesContent() {
 
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const gifButtonRef = useRef<HTMLButtonElement>(null);
+    const gifPopoverRef = useRef<HTMLDivElement>(null);
+    const emojiButtonRef = useRef<HTMLButtonElement>(null);
+    const emojiPopoverRef = useRef<HTMLDivElement>(null);
+    const composerInputRef = useRef<HTMLInputElement>(null);
     const groupAvatarInputRef = useRef<HTMLInputElement>(null);
     const lastMessageIdRef = useRef<number | null>(null);
     const prevLastIdRef = useRef<number | null>(null);
@@ -472,7 +613,9 @@ function MessagesContent() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedChatId]);
 
-    // Fetch Messages when chat is selected (initial page + delta polling)
+    // Fetch Messages when chat is selected (initial page load only now — live updates
+    // arrive via the shared WebSocket, see the join/leave + event-subscription effect
+    // below, which replaced this effect's old 3-second polling loop entirely).
     useEffect(() => {
         if (!selectedChatId) return;
 
@@ -494,36 +637,123 @@ function MessagesContent() {
             }
         };
 
-        // Polling only fetches messages newer than the last one we know about — a chat's
-        // full history used to be refetched wholesale every 3 seconds.
-        const fetchNewMessages = async () => {
-            try {
-                const url = lastMessageIdRef.current != null
-                    ? `/messages/?conversation_id=${selectedChatId}&after_id=${lastMessageIdRef.current}`
-                    : `/messages/?conversation_id=${selectedChatId}`;
-                const res = await api.get(url);
-                const newOnes: Message[] = res.data.results;
-                if (newOnes.length > 0) {
-                    setMessages(prev => {
-                        if (lastMessageIdRef.current == null) return newOnes;
-                        // Defensive dedup — guards against ever double-appending a message
-                        // that was already added optimistically (e.g. by a local send).
-                        const existingIds = new Set(prev.map(m => m.id));
-                        return [...prev, ...newOnes.filter(m => !existingIds.has(m.id))];
-                    });
-                    lastMessageIdRef.current = newOnes[newOnes.length - 1].id;
-                }
-            } catch (error) {
-                console.error("Failed to poll messages:", error);
-            }
-        };
-
         fetchInitial();
-
-        const intervalId = setInterval(fetchNewMessages, 3000); // Poll every 3s
-
-        return () => clearInterval(intervalId);
     }, [selectedChatId]);
+
+    // Realtime: join this conversation's live-event room for as long as it's the open
+    // thread (leave on close/switch), and apply every message.*/typing event the shared
+    // socket (NotificationContext) routes to us — this is what replaced the old 3s poll.
+    // `conversation.updated` (the inbox-list nudge) is handled unconditionally below,
+    // regardless of which thread is currently open.
+    const [typingUsername, setTypingUsername] = useState<string | null>(null);
+    const typingClearTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        if (!selectedChatId) return;
+        sendSocketMessage({ action: 'join_conversation', conversation_id: selectedChatId });
+        return () => {
+            sendSocketMessage({ action: 'leave_conversation', conversation_id: selectedChatId });
+        };
+    }, [selectedChatId, sendSocketMessage]);
+
+    useEffect(() => {
+        const unsubscribe = subscribeToConversationEvents((event) => {
+            if (event.type === 'conversation.updated') {
+                // Simple, consistent with how every other mutation in this file already
+                // refreshes the inbox (toggle-mute/add-members/leave/etc. all just
+                // refetch) — not incremental patching, but a real improvement over the
+                // previous "never updates until you renavigate" behavior.
+                fetchConversations();
+                return;
+            }
+
+            if (event.conversation_id !== selectedChatId) return;
+
+            switch (event.type) {
+                case 'message.new': {
+                    const incoming = event.message as Message;
+                    setMessages(prev => (prev.some(m => m.id === incoming.id) ? prev : [...prev, incoming]));
+                    lastMessageIdRef.current = incoming.id;
+                    // Mirrors the old poll's side effect: viewing this thread while a new
+                    // message arrives marks it read immediately, live, for the sender too
+                    // (see backend's mark-read action + message.read broadcast).
+                    if (!incoming.is_me) {
+                        api.post(`/conversations/${selectedChatId}/mark-read/`).catch(() => {});
+                    }
+                    break;
+                }
+                case 'message.edited':
+                case 'message.reaction': {
+                    const updated = event.message as Message;
+                    setMessages(prev => prev.map(m => (m.id === updated.id ? updated : m)));
+                    break;
+                }
+                case 'message.deleted': {
+                    const deletedId = event.message_id as number;
+                    setMessages(prev => prev.map(m => (
+                        m.id === deletedId
+                            ? { ...m, is_deleted: true, content: 'This message was deleted', image: null, gif_url: null, shared_post_details: null, shared_review_details: null, shared_news_details: null }
+                            : m
+                    )));
+                    break;
+                }
+                case 'message.pinned':
+                case 'message.unpinned': {
+                    const updated = event.message as Message;
+                    setMessages(prev => prev.map(m => (m.id === updated.id ? updated : m)));
+                    fetchPinnedMessages();
+                    break;
+                }
+                case 'message.read': {
+                    const readIds = event.message_ids as number[];
+                    setMessages(prev => prev.map(m => (readIds.includes(m.id) ? { ...m, is_read: true } : m)));
+                    break;
+                }
+                case 'typing': {
+                    const typingUserId = event.user_id as number;
+                    const isTyping = event.is_typing as boolean;
+                    if (!isTyping) {
+                        setTypingUsername(null);
+                        break;
+                    }
+                    const typingMember = activeChat?.memberships?.find(m => m.user.id === typingUserId);
+                    setTypingUsername(typingMember?.user.username ?? null);
+                    if (typingClearTimeoutRef.current) clearTimeout(typingClearTimeoutRef.current);
+                    // Self-clearing safety net — if the other client's own "stopped typing"
+                    // ping is ever lost (tab closed mid-type, dropped connection), this
+                    // still clears the indicator instead of leaving it stuck forever.
+                    typingClearTimeoutRef.current = setTimeout(() => setTypingUsername(null), 5000);
+                    break;
+                }
+                default:
+                    break;
+            }
+        });
+        return unsubscribe;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedChatId, subscribeToConversationEvents]);
+
+    useEffect(() => {
+        setTypingUsername(null);
+    }, [selectedChatId]);
+
+    // Debounced typing broadcast: one `true` ping as soon as the user starts typing (not
+    // one per keystroke), then a `false` ping after 3s of inactivity — standard pattern,
+    // same idea the mobile port's own composer will use.
+    const handleInputChange = (value: string) => {
+        setInputText(value);
+        if (!selectedChatId) return;
+
+        if (!isTypingRef.current) {
+            isTypingRef.current = true;
+            sendSocketMessage({ action: 'typing', conversation_id: selectedChatId, is_typing: true });
+        }
+        if (typingStopTimeoutRef.current) clearTimeout(typingStopTimeoutRef.current);
+        typingStopTimeoutRef.current = setTimeout(() => {
+            isTypingRef.current = false;
+            sendSocketMessage({ action: 'typing', conversation_id: selectedChatId, is_typing: false });
+        }, 3000);
+    };
 
     const loadEarlierMessages = async () => {
         if (!selectedChatId || messages.length === 0 || isLoadingMore) return;
@@ -645,8 +875,56 @@ function MessagesContent() {
         setShowEmojiPicker(false);
     };
 
+    // Desktop emoji/GIF popovers close on any outside click, not only via the GIF
+    // popover's own X (which the emoji one didn't even have) — same convention as
+    // ReactionButton's own picker just above.
+    //
+    // This also fires (mousedown, before the GIF/emoji button's own onClick even runs
+    // on click) on mobile, where these two toggle buttons are shared between both modes
+    // — clicking GIF while emoji was open counted as an "outside click" on emoji's own
+    // popover/button and closed it right there, a render ahead of the GIF button's own
+    // onClick (which already closes emoji itself and opens GIF, just a tick later) — so
+    // the net result was both closing, with a second click actually needed to open GIF.
+    // Excluding each toggle button from the OTHER one's outside-click check leaves that
+    // switch to the buttons' own onClick handlers, where it already works correctly.
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            const target = event.target as Node;
+            if (
+                showEmojiPicker &&
+                !emojiPopoverRef.current?.contains(target) &&
+                !emojiButtonRef.current?.contains(target) &&
+                !gifButtonRef.current?.contains(target)
+            ) {
+                setShowEmojiPicker(false);
+            }
+            if (
+                showGifPicker &&
+                !gifPopoverRef.current?.contains(target) &&
+                !gifButtonRef.current?.contains(target) &&
+                !emojiButtonRef.current?.contains(target)
+            ) {
+                setShowGifPicker(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [showEmojiPicker, showGifPicker]);
+
     const handleSendMessage = async (e: React.FormEvent) => {
         e.preventDefault();
+
+        if (editingMessage) {
+            if (!inputText.trim() || isSending) return;
+            setIsSending(true);
+            try {
+                await handleEditMessage(editingMessage.id, inputText.trim());
+            } finally {
+                setIsSending(false);
+            }
+            return;
+        }
+
         const hasText = inputText.trim().length > 0;
         const hasMedia = !!selectedFile || !!selectedGif;
         if ((!hasText && !hasMedia) || !selectedChatId || isSending) return;
@@ -672,11 +950,19 @@ function MessagesContent() {
                 },
             });
 
-            setMessages([...messages, res.data]);
+            setMessages(prev => (prev.some(m => m.id === res.data.id) ? prev : [...prev, res.data]));
             lastMessageIdRef.current = res.data.id;
             setInputText('');
             clearMedia();
             setReplyingTo(null);
+
+            // Stop announcing "typing" the instant the message actually sends, instead of
+            // waiting out the 3s inactivity timeout.
+            if (typingStopTimeoutRef.current) clearTimeout(typingStopTimeoutRef.current);
+            if (isTypingRef.current) {
+                isTypingRef.current = false;
+                sendSocketMessage({ action: 'typing', conversation_id: selectedChatId, is_typing: false });
+            }
 
             // Refresh conversations to update last message
             fetchConversations();
@@ -738,35 +1024,6 @@ function MessagesContent() {
         } catch (error) {
             console.error("Failed to toggle mute:", error);
         }
-    };
-
-    const handleToggleBlock = async () => {
-        if (!selectedChatId || !activeChat || !activeChat.other_user) return;
-        const otherUser = activeChat.other_user;
-        const isBlocked = otherUser.is_blocked;
-
-        setConfirmConfig({
-            title: isBlocked ? t('unblockUser') : t('blockUser'),
-            message: isBlocked 
-                ? t('areYouSureUnblock').replace('{username}', otherUser.username)
-                : t('areYouSureBlock').replace('{username}', otherUser.username),
-            isDanger: !isBlocked,
-            onConfirm: async () => {
-                try {
-                    if (isBlocked) {
-                        await api.post(`/users/${otherUser.username}/unblock/`);
-                    } else {
-                        await api.post(`/users/${otherUser.username}/block/`);
-                    }
-                    // Refresh conversations to update blocked state
-                    fetchConversations();
-                } catch (error) {
-                    console.error("Failed to toggle block:", error);
-                    toast.error("Failed to update block status.");
-                }
-            }
-        });
-        setIsConfirmOpen(true);
     };
 
     // Group Admin Settings Actions
@@ -971,7 +1228,7 @@ function MessagesContent() {
             const res = await api.patch(`/messages/${messageId}/`, { content: newContent });
             setMessages(prev => prev.map(m => m.id === messageId ? { ...m, content: res.data.content, is_edited: true } : m));
             setEditingMessage(null);
-            setEditContent('');
+            setInputText('');
         } catch (error) {
             console.error('Failed to edit message:', error);
             toast.error('Failed to edit message. You can only edit messages within 15 minutes.');
@@ -1026,17 +1283,13 @@ function MessagesContent() {
         }
     };
 
-    // Context menu handler
-    const handleContextMenu = (e: React.MouseEvent, msg: Message) => {
-        if (!msg.is_me || msg.is_deleted) return;
-        e.preventDefault();
-        setContextMenu({ x: e.clientX, y: e.clientY, msg });
-    };
-
-    // Long-press handlers (mobile touch equivalent of the hover-reveal + right-click menu above)
+    // Long-press handlers (mobile touch equivalent of the hover-reveal row below)
     const handleMessageTouchStart = (msg: Message) => {
         if (msg.is_deleted) return;
-        longPressTimer.current = setTimeout(() => setMobileActionMsg(msg), 500);
+        longPressTimer.current = setTimeout(() => {
+            setIsClosingSheet(false);
+            setMobileActionMsg(msg);
+        }, 500);
     };
     const cancelLongPress = () => {
         if (longPressTimer.current) {
@@ -1074,13 +1327,6 @@ function MessagesContent() {
         const fifteenMinutes = 15 * 60 * 1000;
         return msg.is_me && !msg.is_deleted && (Date.now() - new Date(msg.created_at).getTime()) < fifteenMinutes;
     };
-
-    // Close context menu on click outside
-    useEffect(() => {
-        const handleClick = () => setContextMenu(null);
-        document.addEventListener('click', handleClick);
-        return () => document.removeEventListener('click', handleClick);
-    }, []);
 
     // Chat rendering metadata helpers
     const getChatName = (chat: Conversation) => {
@@ -1132,8 +1378,9 @@ function MessagesContent() {
                 {/* Sidebar - Conversation List */}
                 <div className={`w-full lg:w-1/3 xl:w-1/4 border-r border-zinc-800 flex flex-col bg-zinc-950 ${selectedChatId ? 'hidden lg:flex' : 'flex'}`}>
 
-                    {/* Sidebar Header */}
-                    <div className="p-4 border-b border-zinc-800 flex items-center justify-between sticky top-0 bg-zinc-950 z-10">
+                    {/* Sidebar Header — no border-b: the mobile app's own conversation list
+                        header has no divider between the title and the search box below it. */}
+                    <div className="p-4 flex items-center justify-between sticky top-0 bg-zinc-950 z-10">
                         <h1 className="text-xl font-bold flex items-center gap-2">
                             {t('messages')}
                         </h1>
@@ -1434,7 +1681,6 @@ function MessagesContent() {
                                                 key={msg.id}
                                                 id={`msg-${msg.id}`}
                                                 className={`flex ${msg.is_me ? 'justify-end' : 'justify-start'} animate-in fade-in slide-in-from-bottom-2 duration-150 group relative rounded-2xl transition-all duration-300`}
-                                                onContextMenu={(e) => handleContextMenu(e, msg)}
                                                 onTouchStart={() => handleMessageTouchStart(msg)}
                                                 onTouchEnd={cancelLongPress}
                                                 onTouchMove={cancelLongPress}
@@ -1450,12 +1696,25 @@ function MessagesContent() {
                                                             <ReactionButton msg={msg} onReact={handleMessageReact} />
                                                             <button
                                                                 type="button"
-                                                                onClick={() => setReplyingTo(msg)}
+                                                                onClick={() => { setReplyingTo(msg); setEditingMessage(null); }}
                                                                 className="p-1 rounded-full text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 transition-colors"
                                                                 title="Reply to message"
                                                             >
                                                                 <CornerUpLeft className="h-4 w-4" />
                                                             </button>
+                                                            {msg.is_me && (
+                                                                <MessageActionsMenu
+                                                                    msg={msg}
+                                                                    canEdit={canEditMessage(msg)}
+                                                                    onEdit={() => {
+                                                                        setEditingMessage(msg);
+                                                                        setInputText(msg.content);
+                                                                        setReplyingTo(null);
+                                                                    }}
+                                                                    onPin={() => handlePinMessage(msg.id)}
+                                                                    onDelete={() => handleDeleteMessage(msg.id)}
+                                                                />
+                                                            )}
                                                         </div>
                                                     )}
 
@@ -1480,27 +1739,6 @@ function MessagesContent() {
                                                                 : 'bg-zinc-800/50 rounded-tl-none'
                                                             }`}>
                                                                 <p className="text-sm italic text-zinc-500">{t('thisMessageWasDeleted')}</p>
-                                                            </div>
-                                                        ) : editingMessage?.id === msg.id ? (
-                                                            <div className={`rounded-2xl px-4 py-2 ${msg.is_me
-                                                                ? 'bg-emerald-600 text-white rounded-tr-none shadow-lg shadow-emerald-950/20'
-                                                                : 'bg-zinc-800 text-zinc-200 rounded-tl-none'
-                                                            }`}>
-                                                                <input
-                                                                    type="text"
-                                                                    value={editContent}
-                                                                    onChange={(e) => setEditContent(e.target.value)}
-                                                                    onKeyDown={(e) => {
-                                                                        if (e.key === 'Enter') handleEditMessage(msg.id, editContent);
-                                                                        if (e.key === 'Escape') { setEditingMessage(null); setEditContent(''); }
-                                                                    }}
-                                                                    className="bg-transparent border-b border-white/30 text-sm w-full focus:outline-none py-0.5"
-                                                                    autoFocus
-                                                                />
-                                                                <div className="flex items-center gap-2 mt-1.5">
-                                                                    <button onClick={() => handleEditMessage(msg.id, editContent)} className="text-[10px] font-bold hover:underline">{t('save')}</button>
-                                                                    <button onClick={() => { setEditingMessage(null); setEditContent(''); }} className="text-[10px] opacity-70 hover:underline">{t('cancel')}</button>
-                                                                </div>
                                                             </div>
                                                         ) : (
                                                         <div className={`rounded-2xl px-4 py-2 ${msg.is_me
@@ -1584,89 +1822,69 @@ function MessagesContent() {
                                         </>
                                     )}
 
-                                    {/* Context Menu */}
-                                    {contextMenu && (
-                                        <div
-                                            className="fixed z-50 bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl py-1 min-w-[160px] animate-in fade-in zoom-in-95 duration-100"
-                                            style={{ top: contextMenu.y, left: contextMenu.x }}
-                                            onClick={(e) => e.stopPropagation()}
-                                        >
-                                            {canEditMessage(contextMenu.msg) && (
-                                                <button
-                                                    onClick={() => {
-                                                        setEditingMessage(contextMenu.msg);
-                                                        setEditContent(contextMenu.msg.content);
-                                                        setContextMenu(null);
-                                                    }}
-                                                    className="w-full px-4 py-2 text-left text-sm text-zinc-200 hover:bg-zinc-800 flex items-center gap-2.5 transition-colors"
-                                                >
-                                                    <Edit2 className="h-3.5 w-3.5" />
-                                                    {t('editMessage')}
-                                                </button>
-                                            )}
-                                            <button
-                                                onClick={() => {
-                                                    handlePinMessage(contextMenu.msg.id);
-                                                    setContextMenu(null);
-                                                }}
-                                                className="w-full px-4 py-2 text-left text-sm text-zinc-200 hover:bg-zinc-800 flex items-center gap-2.5 transition-colors"
-                                            >
-                                                {contextMenu.msg.is_pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
-                                                {contextMenu.msg.is_pinned ? t('unpinMessage') : t('pinMessage')}
-                                            </button>
-                                            <button
-                                                onClick={() => {
-                                                    handleDeleteMessage(contextMenu.msg.id);
-                                                    setContextMenu(null);
-                                                }}
-                                                className="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-zinc-800 flex items-center gap-2.5 transition-colors"
-                                            >
-                                                <Trash2 className="h-3.5 w-3.5" />
-                                                {t('deleteMessage')}
-                                            </button>
-                                        </div>
-                                    )}
-
-                                    {/* Mobile Long-Press Action Sheet */}
-                                    {mobileActionMsg && (
+                                    {/* Mobile Long-Press Action Sheet — stays mounted through `isClosingSheet`
+                                        so the exit animation (animate-out) actually gets to play before the
+                                        real unmount; every action below goes through closeActionSheet() for
+                                        that reason, not a direct setMobileActionMsg(null). */}
+                                    {(mobileActionMsg || isClosingSheet) && (
                                         <>
                                             <div
-                                                className="lg:hidden fixed inset-0 z-[70] bg-black/60 animate-in fade-in duration-150"
-                                                onClick={() => setMobileActionMsg(null)}
+                                                className={`lg:hidden fixed inset-0 z-[70] bg-black/60 ${isClosingSheet ? 'animate-out fade-out duration-150' : 'animate-in fade-in duration-150'}`}
+                                                onClick={closeActionSheet}
                                             />
-                                            <div className="lg:hidden fixed inset-x-0 bottom-0 z-[70] bg-zinc-900 border-t border-zinc-800 rounded-t-2xl shadow-2xl py-2 animate-in slide-in-from-bottom duration-200">
+                                            <div
+                                                className={`lg:hidden fixed inset-x-0 bottom-0 z-[70] bg-zinc-900 border-t border-zinc-800 rounded-t-2xl shadow-2xl pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] ${isClosingSheet ? 'animate-out slide-out-to-bottom duration-200' : 'animate-in slide-in-from-bottom duration-200'}`}
+                                                onAnimationEnd={() => {
+                                                    if (isClosingSheet) {
+                                                        setIsClosingSheet(false);
+                                                        setMobileActionMsg(null);
+                                                    }
+                                                }}
+                                            >
                                                 <div className="flex items-center justify-center gap-3 py-3 border-b border-zinc-800">
                                                     {['👍', '❤️', '😂', '😮', '😢', '🙏'].map((emoji) => (
                                                         <button
                                                             key={emoji}
                                                             onClick={() => {
-                                                                handleMessageReact(mobileActionMsg.id, emoji);
-                                                                setMobileActionMsg(null);
+                                                                handleMessageReact(mobileActionMsg!.id, emoji);
+                                                                closeActionSheet();
                                                             }}
                                                             className="text-2xl active:scale-90 transition-transform p-1"
                                                         >
                                                             {emoji}
                                                         </button>
                                                     ))}
+                                                    <button
+                                                        onClick={() => {
+                                                            setMobileReactionTargetId(mobileActionMsg!.id);
+                                                            closeActionSheet();
+                                                        }}
+                                                        className="flex items-center justify-center h-8 w-8 rounded-full bg-zinc-800 active:scale-90 transition-transform text-zinc-300"
+                                                        title="More emoji"
+                                                    >
+                                                        <MoreHorizontal className="h-4 w-4" />
+                                                    </button>
                                                 </div>
                                                 <button
                                                     onClick={() => {
                                                         setReplyingTo(mobileActionMsg);
-                                                        setMobileActionMsg(null);
+                                                        setEditingMessage(null);
+                                                        closeActionSheet();
                                                     }}
                                                     className="w-full px-5 py-3 text-left text-sm text-zinc-200 hover:bg-zinc-800 flex items-center gap-3 transition-colors"
                                                 >
                                                     <CornerUpLeft className="h-4 w-4" />
                                                     {t('reply')}
                                                 </button>
-                                                {mobileActionMsg.is_me && (
+                                                {mobileActionMsg?.is_me && (
                                                     <>
                                                         {canEditMessage(mobileActionMsg) && (
                                                             <button
                                                                 onClick={() => {
                                                                     setEditingMessage(mobileActionMsg);
-                                                                    setEditContent(mobileActionMsg.content);
-                                                                    setMobileActionMsg(null);
+                                                                    setInputText(mobileActionMsg.content);
+                                                                    setReplyingTo(null);
+                                                                    closeActionSheet();
                                                                 }}
                                                                 className="w-full px-5 py-3 text-left text-sm text-zinc-200 hover:bg-zinc-800 flex items-center gap-3 transition-colors"
                                                             >
@@ -1677,7 +1895,7 @@ function MessagesContent() {
                                                         <button
                                                             onClick={() => {
                                                                 handlePinMessage(mobileActionMsg.id);
-                                                                setMobileActionMsg(null);
+                                                                closeActionSheet();
                                                             }}
                                                             className="w-full px-5 py-3 text-left text-sm text-zinc-200 hover:bg-zinc-800 flex items-center gap-3 transition-colors"
                                                         >
@@ -1687,7 +1905,7 @@ function MessagesContent() {
                                                         <button
                                                             onClick={() => {
                                                                 handleDeleteMessage(mobileActionMsg.id);
-                                                                setMobileActionMsg(null);
+                                                                closeActionSheet();
                                                             }}
                                                             className="w-full px-5 py-3 text-left text-sm text-red-400 hover:bg-zinc-800 flex items-center gap-3 transition-colors"
                                                         >
@@ -1698,6 +1916,30 @@ function MessagesContent() {
                                                 )}
                                             </div>
                                         </>
+                                    )}
+
+                                    {/* Full emoji picker for a mobile-sheet reaction beyond the 6 fixed quick-
+                                        react options — opened by the "..." button above, WhatsApp-style. */}
+                                    {mobileReactionTargetId !== null && (
+                                        <div
+                                            className="lg:hidden fixed inset-0 z-[70] flex items-center justify-center bg-black/70"
+                                            onClick={() => setMobileReactionTargetId(null)}
+                                        >
+                                            <div className="shadow-2xl rounded-xl overflow-hidden border border-zinc-700 bg-zinc-900" style={{ width: 300, height: 380 }} onClick={(e) => e.stopPropagation()}>
+                                                <MobileEmojiPicker
+                                                    onSelected={(emoji) => {
+                                                        handleMessageReact(mobileReactionTargetId, emoji);
+                                                        setMobileReactionTargetId(null);
+                                                    }}
+                                                />
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {typingUsername && (
+                                        <div className="px-4 pb-1 text-xs italic text-zinc-500 animate-in fade-in duration-150">
+                                            {t('typingIndicator').replace('{username}', typingUsername)}
+                                        </div>
                                     )}
                                     <div ref={messagesEndRef} />
                                 </div>
@@ -1733,9 +1975,31 @@ function MessagesContent() {
                                         {t('youCannotMessage')}
                                     </div>
                                 ) : (
-                                    <div className="sticky bottom-0 z-20 p-4 border-t border-zinc-800 bg-zinc-950">
+                                    <div
+                                        className="sticky bottom-0 z-20 p-4 border-t border-zinc-800 bg-zinc-950"
+                                    >
                                         <form onSubmit={handleSendMessage} className="flex flex-col gap-2 relative">
                                             
+                                            {/* Edit Message bar — editing happens through the composer now, not an
+                                                inline textbox inside the message bubble (that pattern, kept until
+                                                now, turned out to feel bad in practice — matches Twitter/WhatsApp's
+                                                own composer-based edit instead). */}
+                                            {editingMessage && (
+                                                <div className="flex items-center justify-between px-4 py-2 rounded-xl bg-zinc-900/60 border-l-4 border-amber-500 border border-zinc-800/80 text-left animate-in slide-in-from-bottom-2 duration-200">
+                                                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                                                        <Edit2 className="h-3.5 w-3.5 text-amber-400 flex-shrink-0" />
+                                                        <span className="text-[10px] font-bold text-amber-400">{t('editMessage')}</span>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setEditingMessage(null); setInputText(''); }}
+                                                        className="p-1 hover:bg-zinc-800 rounded-full text-zinc-500 hover:text-white transition-colors ml-2"
+                                                    >
+                                                        <X className="h-4 w-4" />
+                                                    </button>
+                                                </div>
+                                            )}
+
                                             {/* Replying To Preview */}
                                             {replyingTo && (
                                                 <div className="flex items-center justify-between px-4 py-2 rounded-xl bg-zinc-900/60 border-l-4 border-emerald-500 border border-zinc-800/80 text-left animate-in slide-in-from-bottom-2 duration-200">
@@ -1782,30 +2046,55 @@ function MessagesContent() {
                                                     onChange={handleFileSelect}
                                                 />
                                                 
-                                                <button
-                                                    type="button"
-                                                    onClick={() => fileInputRef.current?.click()}
-                                                    className="flex-shrink-0 p-2 text-zinc-400 hover:text-white transition-colors"
-                                                    title={t('uploadImage')}
-                                                >
-                                                    <ImageIcon className="h-5 w-5" />
-                                                </button>
+                                                {/* Editing only ever changes `content` server-side — media can't be
+                                                    attached to an edit, so these are hidden rather than shown
+                                                    disabled (an editable-looking button that silently does nothing
+                                                    reads as broken, not as "not applicable here"). */}
+                                                {!editingMessage && (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => fileInputRef.current?.click()}
+                                                            className="flex-shrink-0 p-2 text-zinc-400 hover:text-white transition-colors"
+                                                            title={t('uploadImage')}
+                                                        >
+                                                            <ImageIcon className="h-5 w-5" />
+                                                        </button>
+
+                                                        <button
+                                                            ref={gifButtonRef}
+                                                            type="button"
+                                                            onClick={() => {
+                                                                // Blurring the composer alone doesn't reliably close
+                                                                // Android Chrome's on-screen keyboard if focus doesn't
+                                                                // land on another real focusable element afterwards —
+                                                                // explicitly focusing this button (which the tap
+                                                                // already landed on) is what actually gets the IME to
+                                                                // dismiss, matching the native app's Keyboard.dismiss()
+                                                                // before it opens its own panel.
+                                                                if (!showGifPicker) {
+                                                                    composerInputRef.current?.blur();
+                                                                    gifButtonRef.current?.focus();
+                                                                }
+                                                                setShowGifPicker(!showGifPicker);
+                                                                setShowEmojiPicker(false);
+                                                            }}
+                                                            className={`flex-shrink-0 p-2 transition-colors ${showGifPicker ? 'text-white' : 'text-zinc-400 hover:text-white'}`}
+                                                            title={t('selectGif')}
+                                                        >
+                                                            <FileImage className="h-5 w-5" />
+                                                        </button>
+                                                    </>
+                                                )}
 
                                                 <button
+                                                    ref={emojiButtonRef}
                                                     type="button"
                                                     onClick={() => {
-                                                        setShowGifPicker(!showGifPicker);
-                                                        setShowEmojiPicker(false);
-                                                    }}
-                                                    className={`flex-shrink-0 p-2 transition-colors ${showGifPicker ? 'text-white' : 'text-zinc-400 hover:text-white'}`}
-                                                    title={t('selectGif')}
-                                                >
-                                                    <FileImage className="h-5 w-5" />
-                                                </button>
-
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
+                                                        if (!showEmojiPicker) {
+                                                            composerInputRef.current?.blur();
+                                                            emojiButtonRef.current?.focus();
+                                                        }
                                                         setShowEmojiPicker(!showEmojiPicker);
                                                         setShowGifPicker(false);
                                                     }}
@@ -1816,49 +2105,133 @@ function MessagesContent() {
                                                 </button>
                                                 
                                                 <input
+                                                    ref={composerInputRef}
                                                     type="text"
                                                     value={inputText}
-                                                    onChange={(e) => setInputText(e.target.value)}
+                                                    onChange={(e) => handleInputChange(e.target.value)}
+                                                    onFocus={() => {
+                                                        // Tapping back into the text field swaps the panel back out
+                                                        // for the real keyboard, same as the native app.
+                                                        setShowGifPicker(false);
+                                                        setShowEmojiPicker(false);
+                                                    }}
                                                     placeholder={t('typeAMessage')}
                                                     className="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 rounded-full py-2.5 px-4 text-sm focus:outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all placeholder:text-zinc-600"
                                                 />
 
                                                 <button
                                                     type="submit"
-                                                    disabled={isSending || (!inputText.trim() && !selectedFile && !selectedGif)}
+                                                    disabled={isSending || (editingMessage ? !inputText.trim() : (!inputText.trim() && !selectedFile && !selectedGif))}
                                                     className="flex-shrink-0 p-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-emerald-950/20"
                                                 >
                                                     {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                                                 </button>
                                             </div>
 
-                                            {/* Emoji Picker Popover */}
-                                            {showEmojiPicker && (
-                                                <div className="absolute bottom-14 left-0 z-50 animate-in fade-in zoom-in-95 duration-200">
-                                                    <div className="shadow-2xl rounded-xl overflow-hidden border border-zinc-700 bg-zinc-900">
-                                                        <EmojiPicker
-                                                            onEmojiClick={onEmojiClick}
-                                                            theme={Theme.DARK}
-                                                            lazyLoadEmojis={true}
-                                                            width={300}
-                                                            height={380}
-                                                        />
+                                            {/* Emoji/GIF Picker Popovers — desktop only. Mobile gets a docked full-
+                                                width panel instead, right after the form closes below, matching
+                                                the native app's own keyboard-replacing design instead of a floating
+                                                popover shrunk down for a narrow screen. */}
+                                            <div className="hidden lg:block">
+                                                {showEmojiPicker && (
+                                                    <div ref={emojiPopoverRef} className="absolute bottom-14 left-0 z-50 animate-in fade-in zoom-in-95 duration-200">
+                                                        <div className="shadow-2xl rounded-xl overflow-hidden border border-zinc-700 bg-zinc-900">
+                                                            <EmojiPicker
+                                                                onEmojiClick={onEmojiClick}
+                                                                theme={Theme.DARK}
+                                                                lazyLoadEmojis={true}
+                                                                skinTonesDisabled={true}
+                                                                previewConfig={{ showPreview: false }}
+                                                                width={320}
+                                                                height={380}
+                                                            />
+                                                        </div>
                                                     </div>
-                                                </div>
-                                            )}
+                                                )}
 
-                                            {/* GIF Picker Popover */}
-                                            {showGifPicker && (
-                                                <div className="absolute bottom-14 left-0 right-0 z-50 bg-zinc-900 border border-zinc-800 rounded-2xl p-3 shadow-2xl max-h-[350px] overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
-                                                    <div className="flex justify-between items-center mb-2">
-                                                        <span className="text-xs font-bold text-zinc-400 uppercase tracking-wide">{t('trendingGifs')}</span>
-                                                        <button type="button" onClick={() => setShowGifPicker(false)} className="text-zinc-500 hover:text-white"><X className="h-4 w-4" /></button>
+                                                {/* Fixed width matching the emoji picker right next to it (was
+                                                    `left-0 right-0`, stretching to the composer's full width) — that
+                                                    mismatch also meant the width kept being recalculated against the
+                                                    composer's own size while the zoom-in entrance animation played,
+                                                    which read as a stutter. No `overflow-y-auto`/`max-h` on THIS
+                                                    outer wrapper any more either — GifPicker.tsx's own grid already
+                                                    scrolls internally, so the two together produced two nested
+                                                    scrollbars for the same content. */}
+                                                {showGifPicker && (
+                                                    <div ref={gifPopoverRef} className="absolute bottom-14 left-0 z-50 w-80 animate-in fade-in zoom-in-95 duration-200">
+                                                        <div className="shadow-2xl rounded-xl overflow-hidden border border-zinc-700 bg-zinc-900 p-3">
+                                                            <GifPicker onSelected={handleGifSelect} bare />
+                                                        </div>
                                                     </div>
-                                                    <GifPicker onSelected={handleGifSelect} />
-                                                </div>
-                                            )}
+                                                )}
+                                            </div>
 
                                         </form>
+
+                                        {/* Mobile docked panel — the composer's gif/emoji buttons used to open
+                                            the same floating popover as desktop here too (just squeezed into a
+                                            narrow screen), which is what this replaces: full width, directly
+                                            below the composer, sliding up/down like the keyboard it's standing
+                                            in for, matching the native app's own equivalent panel. Real on-
+                                            screen-keyboard height isn't tracked here (no reliable cross-browser
+                                            equivalent to RN's Keyboard API) — this is a fixed height, same as
+                                            the native app falls back to before it has measured a real keyboard
+                                            at least once this session. */}
+                                        <div
+                                            // `-mx-4` cancels the composer column's own `p-4` so this sits flush
+                                            // against both screen edges instead of floating with visible side
+                                            // margins — the parent's horizontal padding was otherwise the one
+                                            // thing still making it read as a framed "window" rather than the
+                                            // native app's fully-docked, keyboard-replacing panel.
+                                            //
+                                            // Height is ONE reserved-space value doing double duty, same as the
+                                            // native app's single shared `bottomReserve`: 320 while a panel is
+                                            // open, or the real keyboard's current `visualViewport` inset when
+                                            // neither is (an empty spacer in that case, nothing renders inside
+                                            // it). Switching panel→keyboard still closes-then-reopens rather than
+                                            // riding one continuous motion — tried removing the transition for
+                                            // that case specifically, but that broke switching directly between
+                                            // the gif and emoji panels (closed with no reopen until a second
+                                            // click), so it's back to always transitioning; the keyboard-swap
+                                            // dip is a known, accepted rough edge for now, not this one.
+                                            //
+                                            // `flex flex-col justify-end` bottom-anchors the fixed-height inner
+                                            // box, mirroring the native app's own `justifyContent: 'flex-end'` on
+                                            // its equivalent box — the inner box is a flat 320 regardless of what
+                                            // this outer box's own (possibly mid-transition, or keyboard-inset-
+                                            // sized) height currently is, so without bottom-anchoring it, default
+                                            // top-alignment revealed the inner content growing down from THIS
+                                            // box's own top edge instead of up from the composer's bottom edge —
+                                            // which is what read as the composer and the panel overlapping/
+                                            // merging into one block at that shared edge.
+                                            className="lg:hidden overflow-hidden -mx-4 flex flex-col justify-end transition-[height] duration-200 ease-out"
+                                            style={{ height: showEmojiPicker || showGifPicker ? 320 : mobileKeyboardInset }}
+                                        >
+                                            {/* On a device with on-screen nav buttons (confirmed: 3-button Android
+                                                nav), this box's real on-device height needed to also carve out
+                                                room for them, the same way the long-press action sheet does —
+                                                without it, the content below rendered taller than the fixed 320
+                                                this box is capped at, and since it's bottom-anchored (above), the
+                                                overflow pushed its TOP edge up past this box's own top instead of
+                                                getting clipped at the bottom — directly into the composer's space,
+                                                by exactly the nav bar's own height. `paddingBottom` here shrinks
+                                                the search bar/grid to fit within the still-320 total instead of
+                                                letting their combined height exceed it, mirroring the native app's
+                                                own `paddingBottom: insets.bottom` on its equivalent fixed box. */}
+                                            <div style={{ height: 320, paddingBottom: 'env(safe-area-inset-bottom)' }}>
+                                                {showEmojiPicker && (
+                                                    <MobileEmojiPicker
+                                                        onSelected={(emoji) => {
+                                                            setInputText((prev) => prev + emoji);
+                                                            setShowEmojiPicker(false);
+                                                        }}
+                                                    />
+                                                )}
+                                                {showGifPicker && (
+                                                    <GifPicker onSelected={handleGifSelect} docked />
+                                                )}
+                                            </div>
+                                        </div>
                                     </div>
                                 )}
                             </div>
@@ -1900,68 +2273,42 @@ function MessagesContent() {
                                         </button>
                                     </div>
 
-                                    {/* Search in Conversation */}
-                                    <div>
-                                        <button
-                                            onClick={() => setShowSearchMessages(!showSearchMessages)}
-                                            className="w-full flex items-center gap-3 p-3.5 bg-zinc-900/50 border border-zinc-800/80 rounded-2xl hover:bg-zinc-900 transition-colors"
-                                        >
-                                            <Search className="h-5 w-5 text-zinc-400" />
-                                            <span className="text-sm font-semibold text-zinc-200">{t('searchInConversation')}</span>
-                                        </button>
-                                        {showSearchMessages && (
-                                            <div className="mt-2 space-y-2 animate-in fade-in slide-in-from-top-2 duration-200">
-                                                <input
-                                                    type="text"
-                                                    value={searchMessagesQuery}
-                                                    onChange={(e) => handleSearchMessages(e.target.value)}
-                                                    placeholder="Search messages..."
-                                                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500/50"
-                                                    autoFocus
-                                                />
-                                                {searchResults.length > 0 && (
-                                                    <div className="max-h-[260px] overflow-y-auto space-y-1 scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent">
-                                                        {searchResults.map(result => (
-                                                            <button
-                                                                key={result.id}
-                                                                onClick={() => {
-                                                                    jumpToMessage(result.id);
-                                                                    setShowSearchMessages(false);
-                                                                    setSearchMessagesQuery('');
-                                                                    setSearchResults([]);
-                                                                    setShowDetails(false);
-                                                                }}
-                                                                className="w-full p-2 text-left bg-zinc-900/50 hover:bg-zinc-800 rounded-lg text-xs transition-colors"
-                                                            >
-                                                                <span className="text-zinc-500">{result.sender.real_name || result.sender.username}</span>
-                                                                <p className="text-zinc-300 truncate">{highlightMatch(result.content, searchMessagesQuery)}</p>
-                                                            </button>
-                                                        ))}
-                                                    </div>
-                                                )}
-                                                {searchMessagesQuery && searchResults.length === 0 && (
-                                                    <p className="text-xs text-zinc-500 text-center py-2">{t('noMessagesFound')}</p>
-                                                )}
+                                    {/* Search in Conversation — the box itself is the input now, no separate
+                                        toggle-then-expand step (the toggle added a click for no benefit). */}
+                                    <div className="space-y-2">
+                                        <div className="w-full flex items-center gap-3 p-3.5 bg-zinc-900/50 border border-zinc-800/80 rounded-2xl">
+                                            <Search className="h-5 w-5 text-zinc-400 flex-shrink-0" />
+                                            <input
+                                                type="text"
+                                                value={searchMessagesQuery}
+                                                onChange={(e) => handleSearchMessages(e.target.value)}
+                                                placeholder={t('searchInConversation')}
+                                                className="w-full bg-transparent text-sm font-semibold text-zinc-200 placeholder:text-zinc-500 placeholder:font-semibold focus:outline-none"
+                                            />
+                                        </div>
+                                        {searchResults.length > 0 && (
+                                            <div className="max-h-[260px] overflow-y-auto space-y-1 scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent">
+                                                {searchResults.map(result => (
+                                                    <button
+                                                        key={result.id}
+                                                        onClick={() => {
+                                                            jumpToMessage(result.id);
+                                                            setSearchMessagesQuery('');
+                                                            setSearchResults([]);
+                                                            setShowDetails(false);
+                                                        }}
+                                                        className="w-full p-2 text-left bg-zinc-900/50 hover:bg-zinc-800 rounded-lg text-xs transition-colors"
+                                                    >
+                                                        <span className="text-zinc-500">{result.sender.real_name || result.sender.username}</span>
+                                                        <p className="text-zinc-300 truncate">{highlightMatch(result.content, searchMessagesQuery)}</p>
+                                                    </button>
+                                                ))}
                                             </div>
                                         )}
+                                        {searchMessagesQuery && searchResults.length === 0 && (
+                                            <p className="text-xs text-zinc-500 text-center py-2">{t('noMessagesFound')}</p>
+                                        )}
                                     </div>
-
-                                    {/* Block User Setting (Only for direct messages) */}
-                                    {!activeChat.is_group && activeChat.other_user && (
-                                        <div className="border-t border-zinc-800 pt-4">
-                                            <button
-                                                onClick={handleToggleBlock}
-                                                className={`w-full flex items-center justify-center gap-2.5 p-3.5 rounded-2xl font-semibold text-sm transition-all ${
-                                                    activeChat.other_user.is_blocked 
-                                                        ? 'bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shadow-md' 
-                                                        : 'bg-red-950/20 hover:bg-red-950/45 border border-red-900/30 hover:border-red-900/50 text-red-500 cursor-pointer'
-                                                }`}
-                                            >
-                                                <Shield className="h-5 w-5" />
-                                                {activeChat.other_user.is_blocked ? t('unblockUser') : t('blockUser')}
-                                            </button>
-                                        </div>
-                                    )}
 
                                     {/* Group customization (For Groups only) */}
                                     {activeChat.is_group && (

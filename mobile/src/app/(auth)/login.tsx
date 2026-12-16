@@ -55,7 +55,11 @@ export default function LoginScreen() {
       // dumped a full page of raw markup into this box once already (see mobile's
       // backend/.env ALLOWED_HOSTS fix this same session).
       const isPlainTextError = typeof data === 'string' && !/^\s*<(!doctype|html)/i.test(data);
-      const errorMsg = data?.detail || data?.error || (isPlainTextError ? data : strings.invalidCredentials);
+      const errorMsg =
+        data?.detail ||
+        data?.error ||
+        data?.non_field_errors?.[0] ||
+        (isPlainTextError ? data : strings.invalidCredentials);
       setError(errorMsg);
       setIsLoading(false);
     }
@@ -96,6 +100,8 @@ export default function LoginScreen() {
                   placeholder={strings.password}
                   placeholderTextColor="#52525b"
                   secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
                   className="flex-1 px-3 py-3 text-zinc-200"
                 />
               </View>

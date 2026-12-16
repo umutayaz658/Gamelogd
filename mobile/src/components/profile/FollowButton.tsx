@@ -75,8 +75,12 @@ export default function FollowButton({
     <Pressable
       onPress={handlePress}
       disabled={isPending}
-      className={`flex-row items-center gap-2 rounded-lg px-4 ${compact ? 'py-1' : 'py-1.5'} ${
-        active ? 'border border-zinc-600' : 'bg-emerald-600'
+      // Border is always present (transparent when inactive) rather than only appearing
+      // in the active state — without it, this button came out ~2px shorter than the
+      // neighboring 3-dot button (which always has a visible border contributing to its
+      // height), since a border's width still occupies box space even at 0 opacity.
+      className={`flex-row items-center gap-2 rounded-lg border px-4 ${compact ? 'py-1' : 'py-1.5'} ${
+        active ? 'border-zinc-600' : 'border-transparent bg-emerald-600'
       }`}
     >
       {isFollowing ? (
