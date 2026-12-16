@@ -1070,6 +1070,16 @@ class ConversationWebSocketAuthTests(TransactionTestCase):
         self.member_token = Token.objects.create(user=self.member).key
         self.outsider_token = Token.objects.create(user=self.outsider).key
 
+    def tearDown(self):
+        # database_sync_to_async (used throughout _join_conversation/broadcast_conversation_event
+        # etc.) runs its queries on a background thread with its own DB connection — one that
+        # Django's own per-test connection teardown doesn't know about. Left open, it made
+        # Postgres refuse to DROP the test database afterward ("being accessed by other users"),
+        # which CI treated as this whole test run failing even though every test had actually
+        # passed. This is Channels' own documented fix for exactly that symptom.
+        from channels.db import close_old_connections
+        close_old_connections()
+
     async def _connect(self, token):
         from channels.routing import URLRouter
         from django.urls import re_path
@@ -1153,6 +1163,12 @@ class ConversationRealtimeBroadcastTests(TransactionTestCase):
         ConversationMember.objects.create(conversation=self.conversation, user=self.recipient, status='accepted')
         Token.objects.create(user=self.sender)
         Token.objects.create(user=self.recipient)
+
+    def tearDown(self):
+        # See ConversationWebSocketAuthTests.tearDown — same background-thread DB connection
+        # left open by database_sync_to_async, same fix.
+        from channels.db import close_old_connections
+        close_old_connections()
 
     async def _connect_and_join(self, user):
         from channels.routing import URLRouter
@@ -1269,3 +1285,22 @@ class ConversationRealtimeBroadcastTests(TransactionTestCase):
         self.assertIn(message.id, event['message_ids'])
         await sender_ws.disconnect()
         await sender_ws.disconnect()
+
+
+def tearDownModule():
+    # Belt-and-suspenders on top of each WebSocket test class's own tearDown
+    # (close_old_connections): those only close connections on the SAME thread they're
+    # called from, but the `sync_to_async(..., thread_sensitive=False)` calls throughout
+    # this module (and database_sync_to_async inside the consumer itself) can each land on
+    # a different pooled thread, so some connections to the test database were still open
+    # by the time Django tried to DROP it after the whole suite finished — Postgres refuses
+    # that ("being accessed by other users"), which CI counted as this entire test run
+    # failing even though every individual test had already passed. Runs once, after every
+    # test in this module, right before the outer test runner's own teardown_databases().
+    from django.db import connection
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+            "WHERE datname = %s AND pid <> pg_backend_pid()",
+            [connection.settings_dict['NAME']],
+        )
