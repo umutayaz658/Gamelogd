@@ -32,6 +32,19 @@ export const colors = {
 
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://gamelogd.net';
 
+// These routes render a PNG via Satori (next/og's ImageResponse) on every request, which is
+// real CPU work (layout + rasterization), not a cheap HTML render. With no cache headers at
+// all, every platform that unfurls a shared link (Discord, Twitter, WhatsApp, iMessage, ...)
+// re-renders the same image from scratch, and some re-crawl periodically — this was the
+// single biggest driver behind exceeding Vercel's Hobby "Fluid Active CPU" quota. A day-old
+// share-card image for a review/project/etc. that hasn't changed is an acceptable tradeoff.
+export const CARD_CACHE_HEADERS = { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' };
+// Shorter cache for the "not available" fallback (private/missing/deleted entity, or a
+// transient backend error) so a temporary hiccup doesn't get stuck serving "unavailable" for
+// a full day — but still long enough that repeated crawls of a genuinely-gone entity don't
+// each trigger a fresh render.
+export const CARD_FALLBACK_CACHE_HEADERS = { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600' };
+
 let logoDataUriPromise: Promise<string> | null = null;
 
 // Cached within the server process — the file only needs to be read once, not once per request.

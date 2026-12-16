@@ -1,8 +1,9 @@
-import { createContext, ReactNode, useCallback, useContext, useMemo } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import useSWR from 'swr';
 
 import api, { fetcher } from '@/lib/api';
 import { useAuth } from './AuthContext';
+import { useRealtimeSocket } from '@/lib/realtimeSocket';
 
 interface Counts {
   messages: number;
@@ -11,28 +12,45 @@ interface Counts {
 
 interface NotificationContextValue {
   unreadNotifications: number;
+  unreadMessages: number;
   fetchCounts: () => Promise<void>;
   markNotificationsRead: () => void;
+  markMessagesRead: () => void;
+  // Faz 5: mirrors web's `isChatFullscreen` — set by the open conversation thread screen
+  // so the tab bar/bottom chrome can hide itself the same way a pushed status/review
+  // detail screen already can, see (tabs)/_layout.tsx.
+  isChatFullscreen: boolean;
+  setChatFullscreen: (value: boolean) => void;
 }
 
 const NotificationContext = createContext<NotificationContextValue | undefined>(undefined);
 
-// Mirrors frontend/src/context/NotificationContext.tsx's `/users/counts/` polling layer
-// only — web additionally pushes live updates over a WebSocket (`/ws/updates/`) and also
-// tracks unread messages/`isChatFullscreen`, neither of which applies yet: messaging
-// doesn't exist on mobile (Faz 5), so there's no fullscreen chat to hide the tab bar for,
-// and the message badge stays hardcoded 0 in MobileTabBar/BottomBarStack until then. The
-// 30s poll below is the same baseline cadence web's own WebSocket falls back to, so this
-// is a straight subset, not a degraded port.
+// Mirrors frontend/src/context/NotificationContext.tsx's counts layer — WebSocket
+// (`/ws/updates/`, owned by RealtimeSocketProvider, mounted just above this one in
+// _layout.tsx) is now the PRIMARY source, same as web; the SWR poll below is only a
+// resilience backstop (much slower than web's old 30s baseline, since the socket is
+// expected to be the one actually keeping this fresh) for the gap before the socket's
+// first message arrives, or while it's down/reconnecting.
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const { subscribe } = useRealtimeSocket();
+  const [isChatFullscreen, setChatFullscreen] = useState(false);
 
   const { data, mutate } = useSWR<Counts>(user ? '/users/counts/' : null, fetcher, {
-    refreshInterval: 30000,
+    refreshInterval: 60000,
     revalidateOnFocus: false,
   });
 
+  useEffect(() => {
+    return subscribe((event) => {
+      if (event.type === 'counts') {
+        mutate({ messages: event.messages as number, notifications: event.notifications as number }, { revalidate: false });
+      }
+    });
+  }, [subscribe, mutate]);
+
   const unreadNotifications = data?.notifications ?? 0;
+  const unreadMessages = data?.messages ?? 0;
 
   const fetchCounts = useCallback(async () => {
     await mutate();
@@ -45,9 +63,24 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     });
   }, [mutate]);
 
+  // Matches web's own markMessagesRead exactly: an optimistic local zero only — the real
+  // server-side marking happens when a conversation screen actually reads its messages
+  // (GET /messages/ or the explicit mark-read action), not through this function.
+  const markMessagesRead = useCallback(() => {
+    mutate((current) => ({ messages: 0, notifications: current?.notifications ?? 0 }), { revalidate: false });
+  }, [mutate]);
+
   const value = useMemo<NotificationContextValue>(
-    () => ({ unreadNotifications, fetchCounts, markNotificationsRead }),
-    [unreadNotifications, fetchCounts, markNotificationsRead]
+    () => ({
+      unreadNotifications,
+      unreadMessages,
+      fetchCounts,
+      markNotificationsRead,
+      markMessagesRead,
+      isChatFullscreen,
+      setChatFullscreen,
+    }),
+    [unreadNotifications, unreadMessages, fetchCounts, markNotificationsRead, markMessagesRead, isChatFullscreen]
   );
 
   return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>;

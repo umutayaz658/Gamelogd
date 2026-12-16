@@ -3,11 +3,11 @@ import { createContext, ReactNode, useCallback, useContext, useMemo, useState } 
 import { useAuth } from './AuthContext';
 
 // Port of frontend/src/context/AuthGateContext.tsx's requireAuth() pattern. Web's
-// AuthGateAction also has 'follow'/'message'/'logGame' — those already have their own
-// working gates elsewhere in the mobile app (FollowButton's own auth flow, and
-// message/logGame have no mobile call site yet), so this context's action set is scoped
-// to just what Faz 3 actually introduces.
-export type AuthGateAction = 'like' | 'bookmark' | 'repost' | 'vote' | 'reply' | 'post' | 'generic';
+// AuthGateAction also has 'follow'/'logGame' — those already have their own working
+// gates elsewhere in the mobile app (FollowButton's own auth flow, and logGame has no
+// mobile call site yet), so this context's action set is scoped to just what Faz 3
+// actually introduces, plus 'message' (Faz 5 Grup I — ProfileActionsRow's onMessage).
+export type AuthGateAction = 'like' | 'bookmark' | 'repost' | 'vote' | 'reply' | 'post' | 'message' | 'generic';
 
 interface AuthGateContextValue {
   isOpen: boolean;

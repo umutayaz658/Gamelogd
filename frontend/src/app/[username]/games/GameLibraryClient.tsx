@@ -167,13 +167,14 @@ export default function GameLibraryClient({ username }: { username: string }) {
                             </p>
                         </div>
 
-                        {/* Sticky Filters Bar — the blur/background/border layer lives in a separate
-                            absolutely-positioned child rather than on the sticky element itself.
-                            Chrome/Blink has a known rendering quirk where `position: sticky`
-                            combined directly with `backdrop-filter` on the same element can fail
-                            to stick during scroll; decoupling them (sticky wrapper with no filter,
-                            filter on a non-sticky inset-0 child) sidesteps it entirely. */}
-                        <div className="sticky top-20 z-30 mb-6">
+                        {/* Filters Bar — not sticky, on either breakpoint (mobile app's own
+                            library screen doesn't pin its filter bar while scrolling, and the
+                            previous desktop-only sticky behavior was dropped so both match).
+                            `relative` is kept regardless, because the blur/background/border
+                            layer below is positioned `absolute inset-0` against THIS element —
+                            without a positioning context here, it anchors to the next positioned
+                            ancestor up the tree instead and bleeds over unrelated content above. */}
+                        <div className="relative z-30 mb-6">
                             <div className="absolute inset-0 bg-zinc-950/80 backdrop-blur-md border border-zinc-800 rounded-xl shadow-xl shadow-black/20" aria-hidden="true" />
                             <div className="relative p-4">
 
@@ -259,9 +260,7 @@ export default function GameLibraryClient({ username }: { username: string }) {
                                             value={filterPlatform === 'all' ? '' : filterPlatform}
                                             onChange={(val) => setFilterPlatform(val || 'all')}
                                         />
-                                    </div>
 
-                                    <div className="flex flex-wrap items-center gap-3 justify-end">
                                         {/* Sort */}
                                         <FilterDropdown
                                             label={t('sortBy')}
@@ -276,7 +275,9 @@ export default function GameLibraryClient({ username }: { username: string }) {
                                             showSelectionAccent={false}
                                             align="right"
                                         />
+                                    </div>
 
+                                    <div className="flex flex-wrap items-center gap-3 justify-end">
                                         <div className="h-6 w-px bg-zinc-800" />
 
                                         {/* View Mode */}

@@ -1,6 +1,7 @@
 import { ComponentRef, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { MoreHorizontal, Pencil } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { MessageSquare, MoreHorizontal, Pencil } from 'lucide-react-native';
 
 import FollowButton from './FollowButton';
 import ProfileOverflowMenu from './ProfileOverflowMenu';
@@ -8,6 +9,7 @@ import EditProfileModal from './EditProfileModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ReportModal from '@/components/modals/ReportModal';
 import api from '@/lib/api';
+import { useAuthGate } from '@/context/AuthGateContext';
 import { useToast } from '@/context/ToastContext';
 import { strings } from '@/lib/strings';
 import { User } from '@/types';
@@ -23,14 +25,15 @@ interface ProfileActionsRowProps {
 // separate button — web's own comment notes the row only has room for two elements
 // (3-dot + Follow), so Message lives inside the 3-dot dropdown alongside Mute/Report/
 // Block. Step 6 added Follow, step 7 added the 3-dot menu's real Mute/Report/Block
-// actions, step 8 wires Edit Profile to the real EditProfileModal. Message's real
-// destination (Messaging, Faz 5) stays visually complete but inert — same stub
-// precedent Faz 1 established.
+// actions, step 8 wires Edit Profile to the real EditProfileModal. Step 15 (Faz 5 Grup I)
+// wires Message to the real `/conversations/start_chat/` + thread navigation, mirroring
+// web's own handleMessage exactly.
 export default function ProfileActionsRow({ profileUser, isOwnProfile, onUpdate, onRefetch }: ProfileActionsRowProps) {
   const toast = useToast();
+  const { requireAuth } = useAuthGate();
   const triggerRef = useRef<ComponentRef<typeof View>>(null);
   const [menuVisible, setMenuVisible] = useState(false);
-  const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
+  const [anchor, setAnchor] = useState<{ top: number; left: number } | null>(null);
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [reportVisible, setReportVisible] = useState(false);
   const [editVisible, setEditVisible] = useState(false);
@@ -61,8 +64,12 @@ export default function ProfileActionsRow({ profileUser, isOwnProfile, onUpdate,
   const isMuted = !!profileUser.is_muted;
 
   const openMenu = () => {
-    triggerRef.current?.measureInWindow((x, y, width, height) => {
-      setAnchor({ top: y + height + 4, right: 16 });
+    // `left: x` (the 3-dot button's own measured position), not a fixed screen-edge
+    // offset — the menu's left edge now lines up with the button's own left edge,
+    // matching web's mobile view (ProfileClient.tsx's own `absolute left-0` for this
+    // exact menu, per explicit request).
+    triggerRef.current?.measureInWindow((x, y, _width, height) => {
+      setAnchor({ top: y + height + 4, left: x });
       setMenuVisible(true);
     });
   };
@@ -74,6 +81,17 @@ export default function ProfileActionsRow({ profileUser, isOwnProfile, onUpdate,
     } catch (error) {
       console.error('Failed to toggle mute status:', error);
       toast.error(strings.failedToUpdateMuteStatus);
+    }
+  };
+
+  const handleMessage = async () => {
+    if (requireAuth('message')) return;
+    try {
+      const { data } = await api.post('/conversations/start_chat/', { username: profileUser.username });
+      router.push(`/messages/${data.id}` as never);
+    } catch (error) {
+      console.error('Failed to start chat:', error);
+      toast.error(strings.failedToStartChat);
     }
   };
 
@@ -104,6 +122,15 @@ export default function ProfileActionsRow({ profileUser, isOwnProfile, onUpdate,
           <MoreHorizontal size={16} color="#ffffff" />
         </Pressable>
       </View>
+      {/* Standalone, between the 3-dot and Follow — used to live inside the 3-dot
+          dropdown (saves space), but that buried it an extra tap away for a very common
+          action; a small icon-only button fits without crowding the row (same change on
+          web's own mobile view). */}
+      {!isBlocked && (
+        <Pressable onPress={handleMessage} className="rounded-lg border border-zinc-700 bg-zinc-800 p-2">
+          <MessageSquare size={16} color="#ffffff" />
+        </Pressable>
+      )}
       {!isBlocked && (
         <FollowButton
           username={profileUser.username}
@@ -121,10 +148,6 @@ export default function ProfileActionsRow({ profileUser, isOwnProfile, onUpdate,
         anchor={anchor}
         isMuted={isMuted}
         isBlocked={isBlocked}
-        onMessage={() => {
-          /* Messaging doesn't exist yet (Faz 5) — same inert-stub treatment as the rest
-             of this phase's not-yet-built destinations. */
-        }}
         onMuteToggle={handleMuteToggle}
         onReport={() => setReportVisible(true)}
         onBlockToggle={() => setConfirmVisible(true)}

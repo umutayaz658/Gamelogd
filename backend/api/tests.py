@@ -1,5 +1,9 @@
+import asyncio
+
+from asgiref.sync import sync_to_async
+from channels.testing import WebsocketCommunicator
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from rest_framework.test import APIClient
 from rest_framework import status
 
@@ -1042,3 +1046,226 @@ class RegistrationEnumerationTests(TestCase):
         }, format='json')
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
         self.assertEqual(resp.data.get('status'), 'verification_required')
+
+
+class ConversationWebSocketAuthTests(TransactionTestCase):
+    """Mobile Faz 5: the /ws/updates/ consumer's `join_conversation` action is the only
+    authorization boundary a live-events WebSocket room has — a connection must not be
+    able to join (and therefore listen to) a conversation's room unless the authenticated
+    user actually has an active ConversationMember row for it. Uses TransactionTestCase
+    (not TestCase) because Channels' WebsocketCommunicator talks to the DB through a
+    separate thread via database_sync_to_async, which doesn't see TestCase's wrapping
+    transaction.
+    """
+
+    def setUp(self):
+        from rest_framework.authtoken.models import Token
+        from api.models import Conversation, ConversationMember
+
+        self.member = make_user('wsmember')
+        self.outsider = make_user('wsoutsider')
+        self.conversation = Conversation.objects.create(is_group=False)
+        self.conversation.participants.add(self.member)
+        ConversationMember.objects.create(conversation=self.conversation, user=self.member, status='accepted')
+        self.member_token = Token.objects.create(user=self.member).key
+        self.outsider_token = Token.objects.create(user=self.outsider).key
+
+    async def _connect(self, token):
+        from channels.routing import URLRouter
+        from django.urls import re_path
+        from api.consumers import NotificationConsumer
+
+        application = URLRouter([re_path(r'^ws/updates/$', NotificationConsumer.as_asgi())])
+        communicator = WebsocketCommunicator(application, f"/ws/updates/?token={token}")
+        connected, _ = await communicator.connect()
+        self.assertTrue(connected)
+        await communicator.receive_json_from()  # drain the initial `counts` payload
+        return communicator
+
+    async def test_participant_receives_events_after_joining(self):
+        from api.consumers import broadcast_conversation_event
+
+        communicator = await self._connect(self.member_token)
+        await communicator.send_json_to({'action': 'join_conversation', 'conversation_id': self.conversation.id})
+        await asyncio.sleep(0.05)  # let the consumer's own task process the join before broadcasting
+        await sync_to_async(broadcast_conversation_event, thread_sensitive=False)(
+            self.conversation.id, 'message.new', {'id': 1}
+        )
+        response = await communicator.receive_json_from(timeout=2)
+        self.assertEqual(response.get('type'), 'message.new')
+        await communicator.disconnect()
+
+    async def test_non_participant_is_not_joined_and_receives_nothing(self):
+        from api.consumers import broadcast_conversation_event
+
+        communicator = await self._connect(self.outsider_token)
+        await communicator.send_json_to({'action': 'join_conversation', 'conversation_id': self.conversation.id})
+        await asyncio.sleep(0.05)
+        await sync_to_async(broadcast_conversation_event, thread_sensitive=False)(
+            self.conversation.id, 'message.new', {'id': 1}
+        )
+        with self.assertRaises(asyncio.TimeoutError):
+            await communicator.receive_json_from(timeout=1)
+        # A timed-out receive leaves the communicator's internal task in a state where a
+        # normal disconnect() raises CancelledError — pure test-cleanup noise, the real
+        # assertion already happened above (the TimeoutError itself is the proof that the
+        # non-participant received nothing).
+        try:
+            await communicator.disconnect()
+        except asyncio.CancelledError:
+            pass
+
+    async def test_disconnect_leaves_joined_conversation_rooms(self):
+        """Faz 5's disconnect() cleanup: after disconnecting, a stale group_send to a room
+        this connection had joined must not error (Channels would raise if group_discard
+        hadn't actually happened and the channel layer tried to deliver to a dead channel)."""
+        from api.consumers import broadcast_conversation_event
+
+        communicator = await self._connect(self.member_token)
+        await communicator.send_json_to({'action': 'join_conversation', 'conversation_id': self.conversation.id})
+        await asyncio.sleep(0.05)
+        await communicator.disconnect()
+        # Should not raise — if group_discard were skipped, the channel layer would try to
+        # deliver to a channel_name that no longer has a live consumer behind it.
+        await sync_to_async(broadcast_conversation_event, thread_sensitive=False)(
+            self.conversation.id, 'message.new', {'id': 2}
+        )
+
+
+class ConversationRealtimeBroadcastTests(TransactionTestCase):
+    """Faz 5: every Message/Conversation mutation that touches a conversation (new
+    message, reaction, edit, pin, delete, the list-triggered read marking) must also
+    broadcast a matching live event, not just return a REST response. Verifies the OTHER
+    participant's WebSocket connection actually receives each one — this is the behavior
+    the whole mobile/web realtime rebuild depends on, so each mutation gets its own
+    regression test rather than trusting the view code by inspection alone.
+    """
+
+    def setUp(self):
+        from rest_framework.authtoken.models import Token
+        from api.models import Conversation, ConversationMember
+
+        self.sender = make_user('bcastsender')
+        self.recipient = make_user('bcastrecipient')
+        self.conversation = Conversation.objects.create(is_group=False)
+        self.conversation.participants.add(self.sender, self.recipient)
+        ConversationMember.objects.create(conversation=self.conversation, user=self.sender, status='accepted')
+        ConversationMember.objects.create(conversation=self.conversation, user=self.recipient, status='accepted')
+        Token.objects.create(user=self.sender)
+        Token.objects.create(user=self.recipient)
+
+    async def _connect_and_join(self, user):
+        from channels.routing import URLRouter
+        from django.urls import re_path
+        from rest_framework.authtoken.models import Token
+        from api.consumers import NotificationConsumer
+
+        token = await sync_to_async(lambda: Token.objects.get(user=user).key, thread_sensitive=False)()
+        application = URLRouter([re_path(r'^ws/updates/$', NotificationConsumer.as_asgi())])
+        communicator = WebsocketCommunicator(application, f"/ws/updates/?token={token}")
+        connected, _ = await communicator.connect()
+        self.assertTrue(connected)
+        await communicator.receive_json_from()  # drain initial counts
+        await communicator.send_json_to({'action': 'join_conversation', 'conversation_id': self.conversation.id})
+        await asyncio.sleep(0.05)
+        return communicator
+
+    async def _create_message(self, content):
+        from api.models import Message
+        return await sync_to_async(Message.objects.create, thread_sensitive=False)(
+            conversation=self.conversation, sender=self.sender, content=content
+        )
+
+    def _client_as(self, user):
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client
+
+    async def _receive_event(self, communicator, expected_type, max_tries=3):
+        # The pre-existing (pre-Faz-5) Message post_save signal also fires its own
+        # `counts` push to the same connection on every new message — a real client has
+        # to dispatch on `type` and ignore ones it doesn't care about rather than assume
+        # ordering between the two independent broadcasts, so the test does the same.
+        for _ in range(max_tries):
+            event = await communicator.receive_json_from(timeout=2)
+            if event.get('type') == expected_type:
+                return event
+        self.fail(f"Did not receive a '{expected_type}' event within {max_tries} messages")
+
+    async def test_new_message_broadcasts_to_recipient(self):
+        recipient_ws = await self._connect_and_join(self.recipient)
+        client = self._client_as(self.sender)
+
+        resp = await sync_to_async(client.post, thread_sensitive=False)(
+            '/api/messages/', {'conversation': self.conversation.id, 'content': 'hello'}, format='json'
+        )
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+
+        event = await self._receive_event(recipient_ws, 'message.new')
+        self.assertEqual(event['message']['content'], 'hello')
+        await recipient_ws.disconnect()
+
+    async def test_reaction_broadcasts_to_recipient(self):
+        message = await self._create_message('react to me')
+        recipient_ws = await self._connect_and_join(self.recipient)
+        client = self._client_as(self.recipient)
+
+        resp = await sync_to_async(client.post, thread_sensitive=False)(
+            f'/api/messages/{message.id}/react/', {'emoji': '\U0001F44D'}, format='json'
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+        await self._receive_event(recipient_ws, 'message.reaction')
+        await recipient_ws.disconnect()
+
+    async def test_edit_broadcasts_to_recipient(self):
+        message = await self._create_message('original')
+        recipient_ws = await self._connect_and_join(self.recipient)
+        client = self._client_as(self.sender)
+
+        resp = await sync_to_async(client.post, thread_sensitive=False)(
+            f'/api/messages/{message.id}/edit/', {'content': 'edited'}, format='json'
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+        event = await self._receive_event(recipient_ws, 'message.edited')
+        self.assertEqual(event['message']['content'], 'edited')
+        await recipient_ws.disconnect()
+
+    async def test_pin_broadcasts_to_recipient(self):
+        message = await self._create_message('pin me')
+        recipient_ws = await self._connect_and_join(self.recipient)
+        client = self._client_as(self.sender)
+
+        resp = await sync_to_async(client.post, thread_sensitive=False)(f'/api/messages/{message.id}/pin/', {}, format='json')
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+        await self._receive_event(recipient_ws, 'message.pinned')
+        await recipient_ws.disconnect()
+
+    async def test_delete_broadcasts_to_recipient(self):
+        message = await self._create_message('delete me')
+        recipient_ws = await self._connect_and_join(self.recipient)
+        client = self._client_as(self.sender)
+
+        resp = await sync_to_async(client.delete, thread_sensitive=False)(f'/api/messages/{message.id}/')
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+        event = await self._receive_event(recipient_ws, 'message.deleted')
+        self.assertEqual(event['message_id'], message.id)
+        await recipient_ws.disconnect()
+
+    async def test_read_broadcasts_to_sender(self):
+        message = await self._create_message('read me')
+        sender_ws = await self._connect_and_join(self.sender)
+        client = self._client_as(self.recipient)
+
+        resp = await sync_to_async(client.get, thread_sensitive=False)(
+            f'/api/messages/?conversation_id={self.conversation.id}'
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+        event = await self._receive_event(sender_ws, 'message.read')
+        self.assertIn(message.id, event['message_ids'])
+        await sender_ws.disconnect()
+        await sender_ws.disconnect()

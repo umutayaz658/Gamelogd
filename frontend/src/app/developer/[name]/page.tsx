@@ -5,6 +5,10 @@ import DeveloperDetailClient from './DeveloperDetailClient';
 
 type Props = { params: Promise<{ name: string }> };
 
+// Route-segment config — see games/[id]/page.tsx's `revalidate` export for why this (not
+// just the fetch-level option) is what actually makes repeat views CDN cache hits.
+export const revalidate = 3600;
+
 interface CompanyInfoMeta {
     name: string;
     description?: string;
@@ -15,7 +19,9 @@ interface CompanyInfoMeta {
 }
 
 function getCompany(name: string) {
-    return fetchForMetadata<CompanyInfoMeta>(`/games/company-info/?name=${encodeURIComponent(name)}`);
+    // Company/developer info almost never changes — see games/[id]/page.tsx's getGame
+    // for the same reasoning.
+    return fetchForMetadata<CompanyInfoMeta>(`/games/company-info/?name=${encodeURIComponent(name)}`, 3600);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

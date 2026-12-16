@@ -562,7 +562,7 @@ export default function ReviewCard({ review, isDetailView = false, showAbsoluteT
                                     </div>
                                 </button>
                                 {showShareMenu && (
-                                    <div className="absolute right-0 mt-1 w-44 bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-1 duration-200">
+                                    <div className="absolute right-0 mt-1 w-56 bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-1 duration-200">
                                         <button
                                             onClick={(e) => {
                                                 e.stopPropagation();
@@ -570,7 +570,7 @@ export default function ReviewCard({ review, isDetailView = false, showAbsoluteT
                                                 if (requireAuth('message')) return;
                                                 setIsShareModalOpen(true);
                                             }}
-                                            className="w-full flex items-center gap-2 px-3 py-2.5 text-zinc-300 hover:bg-zinc-800 transition-colors text-xs font-semibold text-left"
+                                            className="w-full flex items-center gap-2 px-3 py-2.5 text-zinc-300 hover:bg-zinc-800 transition-colors text-xs font-semibold text-left whitespace-nowrap"
                                         >
                                             <Send className="h-3.5 w-3.5 text-emerald-500" />
                                             {t('sendViaDirectMessage')}

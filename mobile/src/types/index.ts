@@ -232,3 +232,77 @@ export interface Notification {
     created_at: string;
     target_url?: string | null;
 }
+
+// Faz 5 (Messaging) — field lists mirror backend/api/serializers.py's
+// MessageSerializer/MessageReactionSerializer/ConversationSerializer/
+// ConversationMemberSerializer exactly (see Faz 5 plan's backend research), not just
+// whatever a given screen happens to read, so a future screen never has to guess a
+// field's real shape.
+
+export interface MessageReaction {
+    id: number;
+    emoji: string;
+    username: string;
+    user: number;
+}
+
+export interface Message {
+    id: number;
+    conversation: number;
+    sender: User;
+    content: string;
+    is_read: boolean;
+    created_at: string;
+    is_me: boolean;
+    image?: string | null;
+    gif_url?: string | null;
+    shared_post?: number | null;
+    shared_review?: number | null;
+    shared_news?: number | null;
+    // `any`, not Post/Review/News — these are nested nearly-full serializers (SimplePost/
+    // Review/NewsSerializer), not the same shape mobile's own Post/Review/News types model,
+    // and only ever read for display (cover/title/avatar), never round-tripped.
+    shared_post_details?: unknown | null;
+    shared_review_details?: unknown | null;
+    shared_news_details?: unknown | null;
+    reactions?: MessageReaction[];
+    reply_to?: number | null;
+    reply_to_details?: {
+        id: number;
+        content: string;
+        sender_username: string;
+        image?: string | null;
+        gif_url?: string | null;
+    } | null;
+    is_pinned?: boolean;
+    is_edited?: boolean;
+    is_deleted?: boolean;
+    edited_at?: string | null;
+}
+
+export type ConversationMemberStatus = 'pending' | 'accepted' | 'declined' | 'left' | 'blocked';
+
+export interface ConversationMember {
+    id: number;
+    user: User;
+    is_admin: boolean;
+    is_muted: boolean;
+    joined_at: string;
+    status: ConversationMemberStatus;
+    invited_by: User | null;
+}
+
+export interface Conversation {
+    id: number;
+    participants: number[];
+    is_group: boolean;
+    name: string | null;
+    avatar: string | null;
+    updated_at: string;
+    other_user: User | null;
+    last_message: { content: string; created_at: string; sender_username: string } | null;
+    unread_count: number;
+    memberships: ConversationMember[];
+    is_pending_invite: boolean;
+    my_membership_status: ConversationMemberStatus;
+}

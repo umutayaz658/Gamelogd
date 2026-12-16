@@ -45,7 +45,9 @@ export default function AvatarStack({ users, total, max = 3, size = 44 }: Avatar
                         height: size * 0.62,
                         left: i * (size * 0.34),
                         bottom: 0,
-                        zIndex: shown.length - i,
+                        // Rightmost on top (i+1, increasing) — each later circle sits over
+                        // the one before it, same as Instagram/Twitter's avatar clusters.
+                        zIndex: i + 1,
                     }}
                     className="absolute rounded-full object-cover bg-zinc-800 border-2 border-zinc-900"
                 />
@@ -57,7 +59,10 @@ export default function AvatarStack({ users, total, max = 3, size = 44 }: Avatar
                         height: size * 0.62,
                         left: shown.length * (size * 0.34),
                         bottom: 0,
-                        zIndex: 0,
+                        // Continues the same increasing order — being last, it's always on
+                        // top of the avatar it overlaps, so its "+N" label is never clipped
+                        // and needs no special alignment.
+                        zIndex: shown.length + 1,
                     }}
                     className="absolute rounded-full bg-zinc-800 border-2 border-zinc-900 flex items-center justify-center text-[9px] font-bold text-zinc-300"
                 >

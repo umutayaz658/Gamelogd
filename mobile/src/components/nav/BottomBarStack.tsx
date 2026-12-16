@@ -9,6 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useAnonBanner } from '@/context/AnonBannerContext';
 import { useAuthGate } from '@/context/AuthGateContext';
 import { usePostModalActions } from '@/context/PostModalContext';
+import { useNotifications } from '@/context/NotificationContext';
 import AnonBanner from './AnonBanner';
 import MobileTabBar from './MobileTabBar';
 import { TAB_BAR_HEIGHT } from './constants';
@@ -40,6 +41,7 @@ export default function BottomBarStack({ onHeightChange }: BottomBarStackProps) 
   const { dismissed, dismiss } = useAnonBanner();
   const { requireAuth } = useAuthGate();
   const { openPostModal } = usePostModalActions();
+  const { isChatFullscreen } = useNotifications();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const [bannerHeight, setBannerHeight] = useState(0);
@@ -59,8 +61,8 @@ export default function BottomBarStack({ onHeightChange }: BottomBarStackProps) 
   const showPostFab = pathname === '/' || pathname === '/explore' || (!!user && pathname === `/${user.username}`);
 
   useEffect(() => {
-    onHeightChange((showBanner ? bannerHeight : 0) + tabBarHeight);
-  }, [showBanner, bannerHeight, tabBarHeight, onHeightChange]);
+    onHeightChange(isChatFullscreen ? 0 : (showBanner ? bannerHeight : 0) + tabBarHeight);
+  }, [isChatFullscreen, showBanner, bannerHeight, tabBarHeight, onHeightChange]);
 
   // `collapsedTabBarHeight` (a plain constant, never the drawer-inclusive `tabBarHeight`
   // state) + `drawerProgress.value` (the live 0..TAB_BAR_HEIGHT animation) — adding both
@@ -69,6 +71,11 @@ export default function BottomBarStack({ onHeightChange }: BottomBarStackProps) 
   const fabAnimatedStyle = useAnimatedStyle(() => ({
     bottom: (showBanner ? bannerHeight : 0) + collapsedTabBarHeight + 16 + drawerProgress.value,
   }));
+
+  // Mirrors web's `tabBarPresent = isMobile && ... && !isChatFullscreen` (BottomBarStack.tsx)
+  // — an open conversation thread hides the tab bar/banner/FAB entirely so the composer's
+  // image/GIF/emoji row has room at the bottom, same as web's mobile view.
+  if (isChatFullscreen) return null;
 
   return (
     <View className="absolute inset-x-0 bottom-0">

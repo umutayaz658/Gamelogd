@@ -5,6 +5,10 @@ import ProjectDetailClient from './ProjectDetailClient';
 
 type Props = { params: Promise<{ id: string }> };
 
+// Route-segment config — see games/[id]/page.tsx's `revalidate` export for why this (not
+// just the fetch-level option) is what actually makes repeat views CDN cache hits.
+export const revalidate = 60;
+
 interface ProjectMeta {
     id: number;
     title: string;

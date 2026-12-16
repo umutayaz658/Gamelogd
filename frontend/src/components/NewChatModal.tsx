@@ -145,10 +145,15 @@ export default function NewChatModal({ isOpen, onClose, onChatStarted }: NewChat
 
     if (!isOpen) return null;
 
+        /* Mobile (no lg: prefix): a full-bleed panel with no backdrop, matching the native
+           app's own `presentationStyle="fullScreen"` modal — no screen is visible behind
+           it to dim, so there's nothing to blur/darken. Desktop (lg:) keeps the original
+           centered, backdrop-dimmed popup dialog — this is a width-based divergence
+           between web's own two layouts, not a web/app difference. */
     return (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in zoom-in-95 duration-200">
-                
+        <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-zinc-950 lg:items-center lg:bg-black/60 lg:p-4 lg:backdrop-blur-md">
+            <div className="flex w-full flex-col overflow-hidden bg-zinc-900 lg:max-h-[85vh] lg:max-w-md lg:animate-in lg:zoom-in-95 lg:rounded-2xl lg:border lg:border-zinc-800 lg:shadow-2xl lg:duration-200">
+
                 {/* Header */}
                 <div className="p-4 border-b border-zinc-800 flex items-center justify-between">
                     <div className="flex items-center gap-2">

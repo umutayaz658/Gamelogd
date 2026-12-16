@@ -16,6 +16,12 @@ interface GiphyGif {
 
 interface GifPickerProps {
   onSelected: (url: string) => void;
+  /** Fills its parent edge-to-edge instead of the default fixed 300x360 floating-popover
+   * card — the messaging thread screen docks this flush above the composer like a
+   * keyboard (own container provides the height) rather than going through
+   * ComposerPopover's floating Modal. */
+  docked?: boolean;
+  numColumns?: number;
 }
 
 // Same Giphy key + endpoints as web's GifPicker.tsx, just read from this project's own
@@ -26,7 +32,7 @@ const API_KEY = process.env.EXPO_PUBLIC_GIPHY_API_KEY;
 // grid. Web renders this inline, expanding the composer card; here it floats as a fixed-
 // size popover instead (see ComposerPopover.tsx for why), so it gets an explicit size the
 // same way EmojiPicker.tsx does rather than stretching to the composer's own width.
-export default function GifPicker({ onSelected }: GifPickerProps) {
+export default function GifPicker({ onSelected, docked = false, numColumns = 3 }: GifPickerProps) {
   const [gifs, setGifs] = useState<GiphyGif[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
@@ -58,7 +64,10 @@ export default function GifPicker({ onSelected }: GifPickerProps) {
   }, [search]);
 
   return (
-    <View className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 p-4" style={{ width: 300, height: 360 }}>
+    <View
+      className={`bg-zinc-900 p-4 ${docked ? 'flex-1' : 'overflow-hidden rounded-xl border border-zinc-800'}`}
+      style={docked ? undefined : { width: 300, height: 360 }}
+    >
       <View className="relative mb-3 justify-center">
         <View className="absolute left-3 z-10">
           <Search size={16} color="#71717a" />
@@ -78,9 +87,10 @@ export default function GifPicker({ onSelected }: GifPickerProps) {
         </View>
       ) : (
         <FlatList
+          key={numColumns}
           data={gifs}
           keyExtractor={(item) => item.id}
-          numColumns={3}
+          numColumns={numColumns}
           columnWrapperStyle={{ gap: 8, marginBottom: 8 }}
           className="flex-1"
           renderItem={({ item }) => (

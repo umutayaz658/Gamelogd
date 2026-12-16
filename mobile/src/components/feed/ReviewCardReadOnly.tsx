@@ -462,6 +462,9 @@ export default function ReviewCardReadOnly({ review, showAbsoluteTimestamp, repo
         onClose={() => setShareMenuVisible(false)}
         anchor={shareMenuAnchor}
         url={`${process.env.EXPO_PUBLIC_WEB_URL}/${review.user.username}/review/${review.id}`}
+        itemType="review"
+        itemId={review.id}
+        title={`${review.user.username}'s log of ${review.game.title}`}
       />
     </Pressable>
   );

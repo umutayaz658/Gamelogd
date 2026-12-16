@@ -13,6 +13,8 @@ import {
     getCardFonts,
     CARD_WIDTH,
     CARD_HEIGHT,
+    CARD_CACHE_HEADERS,
+    CARD_FALLBACK_CACHE_HEADERS,
     colors,
 } from '@/lib/share-cards/shell';
 
@@ -132,7 +134,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     if (!post || isPrivate || !post.project_details) {
         return new ImageResponse(
             <FallbackCard logoSrc={logoSrc} message="This devlog isn't available" />,
-            { width: CARD_WIDTH, height: CARD_HEIGHT, fonts }
+            { width: CARD_WIDTH, height: CARD_HEIGHT, fonts, headers: CARD_FALLBACK_CACHE_HEADERS }
         );
     }
 
@@ -180,6 +182,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
                 />
             </CardShell>
         ),
-        { width: CARD_WIDTH, height: CARD_HEIGHT, fonts }
+        { width: CARD_WIDTH, height: CARD_HEIGHT, fonts, headers: CARD_CACHE_HEADERS }
     );
 }

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
 import { AuthGateProvider } from '@/context/AuthGateContext';
@@ -48,6 +48,18 @@ export const metadata: Metadata = {
         shortcut: '/favicon.ico',
         apple: '/apple-icon.png',
     },
+};
+
+// `viewportFit: 'cover'` is required for `env(safe-area-inset-*)` to ever report a
+// non-zero value at all — without it (the default before this), every CSS use of those
+// variables in the app (including the mobile message action sheet's own bottom inset)
+// was silently resolving to 0 regardless of the device's actual notch/home-indicator/
+// gesture-bar, since the page was never opted into the full-display layout mode where
+// those insets are meaningful.
+export const viewport: Viewport = {
+    width: 'device-width',
+    initialScale: 1,
+    viewportFit: 'cover',
 };
 
 export default function RootLayout({

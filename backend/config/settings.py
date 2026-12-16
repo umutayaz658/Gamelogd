@@ -85,13 +85,18 @@ CORS_ALLOW_ALL_ORIGINS = False
 # transition and for same-site cookie auth after the API moves to api.gamelogd.net.
 CORS_ALLOW_CREDENTIALS = True
 
+# DJANGO_EXTRA_CORS_ORIGINS/DJANGO_EXTRA_CSRF_ORIGINS (below): same space-separated,
+# env-driven convention as DJANGO_ALLOWED_HOSTS above — for testing the web app's own
+# mobile view on a real phone's browser over LAN (the frontend dev server's origin
+# changes with the dev machine's LAN IP, same one DJANGO_ALLOWED_HOSTS already tracks),
+# not anything shipped to production.
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
     "https://gamelogd-coral.vercel.app",
     "https://gamelogd.net",
     "https://www.gamelogd.net",
-]
+] + os.environ.get('DJANGO_EXTRA_CORS_ORIGINS', '').split()
 
 # No preview-deployment regex: a pattern like ^https://gamelogd-coral(-[a-z0-9]+)*\.vercel\.app$
 # is NOT safe — the "gamelogd-coral" prefix is not reserved on Vercel, so anyone can register a
@@ -108,7 +113,7 @@ CSRF_TRUSTED_ORIGINS = [
     "https://gamelogd-production.up.railway.app",
     "https://gamelogd.net",
     "https://www.gamelogd.net",
-]
+] + os.environ.get('DJANGO_EXTRA_CSRF_ORIGINS', '').split()
 
 ROOT_URLCONF = 'config.urls'
 
