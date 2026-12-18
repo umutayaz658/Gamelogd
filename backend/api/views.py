@@ -1330,6 +1330,9 @@ class VerifyEmailView(generics.GenericAPIView):
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         # Login user immediately by generating auth token
+        from django.contrib.auth.models import update_last_login
+        update_last_login(None, user)
+
         token, created = Token.objects.get_or_create(user=user)
         response = Response({
             'token': token.key,
