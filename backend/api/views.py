@@ -122,6 +122,9 @@ class CustomAuthToken(ObtainAuthToken):
                         'error': 'Please verify your email address before logging in.'
                     }, status=status.HTTP_403_FORBIDDEN)
 
+                from django.contrib.auth.models import update_last_login
+                update_last_login(None, user)
+
                 token, created = Token.objects.get_or_create(user=user)
                 response = Response({
                     'token': token.key,
@@ -182,6 +185,9 @@ class GoogleLoginView(generics.CreateAPIView):
                     "first_name": first_name,
                     "last_name": last_name
                 }, status=status.HTTP_200_OK)
+
+            from django.contrib.auth.models import update_last_login
+            update_last_login(None, user)
 
             token, created = Token.objects.get_or_create(user=user)
             response = Response({
