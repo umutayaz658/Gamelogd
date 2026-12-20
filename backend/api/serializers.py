@@ -39,8 +39,9 @@ DIRECT_REPOST_Q = (
 
 RESERVED_USERNAMES = [
     'admin', 'administrator', 'root', 'settings', 'explore', 'messages',
-    'notifications', 'bookmarks', 'login', 'register', 'api', 'media',
-    'static', 'home', 'news', 'devs', 'invest', 'u', 'user'
+    'notifications', 'bookmarks', 'login', 'register', 'verify-email', 'api', 'media',
+    'static', 'home', 'news', 'devs', 'invest', 'collabs', 'games', 'developer',
+    'organisations', 'projects', 'u', 'user'
 ]
 
 

@@ -15,6 +15,7 @@ never breaks because of this.
 import logging
 import os
 import threading
+import time
 
 import numpy as np
 
@@ -101,6 +102,16 @@ _model = None
 _interest_matrix = None
 _category_matrix = None
 
+# The loaded model (+ description matrices) sits at ~400MB+ resident memory for as long as
+# the process lives, billed continuously by Railway regardless of whether it's actually
+# doing anything — on a low-traffic app, most of that time is idle between classification
+# calls. Freeing it after a quiet stretch trades a few seconds of extra latency on the next
+# post/review (model reloads lazily, same as a fresh deploy) for not paying for that memory
+# around the clock. Harmless no-op once traffic is frequent enough that it never goes idle.
+IDLE_UNLOAD_SECONDS = 20 * 60
+_last_used = None
+_idle_unloader_started = False
+
 # classify_post_async runs classification on a background thread per post, so concurrent
 # posts mean concurrent threads reaching this module at the same time. Verified by testing
 # two simultaneous posts directly against a running server: without this lock, one post's
@@ -113,17 +124,58 @@ _category_matrix = None
 _lock = threading.Lock()
 
 
+def _unload_idle_model():
+    """Called under _lock by the background checker below. Clears the model and both
+    description matrices — all three get rebuilt together the next time anything needs
+    them, same as a fresh process start."""
+    global _model, _interest_matrix, _category_matrix
+    if _model is not None:
+        logger.info("Unloading idle embedding model (idle >= %ss)", IDLE_UNLOAD_SECONDS)
+    _model = None
+    _interest_matrix = None
+    _category_matrix = None
+
+
+def _start_idle_unloader():
+    """Started once, the first time the model loads; keeps running for the rest of the
+    process's life so it also catches later load/unload cycles, not just the first one."""
+    global _idle_unloader_started
+    if _idle_unloader_started:
+        return
+    _idle_unloader_started = True
+
+    def _run():
+        while True:
+            time.sleep(60)
+            with _lock:
+                if _model is not None and _last_used is not None \
+                        and time.monotonic() - _last_used >= IDLE_UNLOAD_SECONDS:
+                    _unload_idle_model()
+
+    threading.Thread(target=_run, daemon=True).start()
+
+
+_torch_threads_configured = False
+
+
 def _get_model():
-    global _model
+    global _model, _torch_threads_configured
     if _model is None:
         import torch
-        # Belt-and-suspenders alongside the env vars above: these only take effect if read
-        # before torch's native backend initializes its thread pool, so set them explicitly
-        # too rather than relying solely on import ordering.
-        torch.set_num_threads(1)
-        torch.set_num_interop_threads(1)
+        if not _torch_threads_configured:
+            # Belt-and-suspenders alongside the env vars above: these only take effect if
+            # read before torch's native backend initializes its thread pool, so set them
+            # explicitly too rather than relying solely on import ordering. Torch only
+            # allows set_num_interop_threads to be called once per process (it raises on a
+            # second call) — harmless here since the idle-unloader only clears our own
+            # _model reference, never torch's already-initialized native thread pool, so
+            # there's nothing to redo on a reload within the same process.
+            torch.set_num_threads(1)
+            torch.set_num_interop_threads(1)
+            _torch_threads_configured = True
         from sentence_transformers import SentenceTransformer
         _model = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
+        _start_idle_unloader()
     return _model
 
 
@@ -146,10 +198,12 @@ def _get_category_matrix():
 def _encode(text):
     """Every embedding computation (single-text or the description matrices) goes through
     here, serialized by _lock — see the comment above it for why."""
+    global _last_used
     with _lock:
         model = _get_model()
         _get_interest_matrix()
         _get_category_matrix()
+        _last_used = time.monotonic()
         return model.encode(text, normalize_embeddings=True)
 
 
