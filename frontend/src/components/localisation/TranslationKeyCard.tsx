@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Heart, Check, X as XIcon, Trash2, Send, Loader2, Sparkles, Pencil, Lock, AlertCircle, RotateCcw } from 'lucide-react';
-import { cn, getImageUrl, getRelativeTime } from '@/lib/utils';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ChevronDown, Heart, Check, Trash2, Send, Loader2, Pencil, Lock, AlertCircle, RotateCcw } from 'lucide-react';
+import { cn, getImageUrl, getRelativeTime, formatHandle } from '@/lib/utils';
 import { useTranslation } from '@/lib/useTranslation';
 import PluralFormEditor from './PluralFormEditor';
 import { containsWholeWord, type GlossaryLockMatch } from './glossaryMatch';
@@ -11,7 +12,6 @@ import type { CldrCategory, CommunityTranslation, TranslationKeyCatalogEntry } f
 
 type SuggestionPayload = { text?: string; plural_forms?: Partial<Record<CldrCategory, string>> };
 
-const CHECK_MARK = '✓';
 const MIDDLE_DOT = '•';
 
 interface KeyManageProps {
@@ -32,16 +32,16 @@ interface TranslationKeyCardProps {
     contributions: CommunityTranslation[];
     currentUserId: number | null;
     canApprove: boolean;
-    canReject: boolean;
     canDeleteAny: boolean;
     busy?: boolean;
     onSubmit: (key: string, payload: SuggestionPayload) => Promise<void> | void;
     onUpdateOwn: (contribution: CommunityTranslation, payload: SuggestionPayload) => Promise<void> | void;
     onVote: (c: CommunityTranslation) => void;
     onApprove: (c: CommunityTranslation) => void;
-    onReject: (c: CommunityTranslation) => void;
-    /** Demotes an approved translation back to pending without hiding it the way reject does.
-     * Optional — surfaces that don't offer moderation-undo simply omit it. */
+    /** Demotes an approved translation back to pending without hiding it the way a hard reject
+     * would. There's no separate "reject" concept here — a non-approved suggestion isn't acted
+     * on at all (delete is the only moderation action for those); only an already-approved one
+     * can be demoted. Optional — surfaces that don't offer moderation-undo simply omit it. */
     onUnapprove?: (c: CommunityTranslation) => void;
     onDelete: (c: CommunityTranslation) => void;
     /** Devs-only: rename/edit base text/delete the key itself — omitted on the public page. */
@@ -70,13 +70,12 @@ function TranslationText({ isPlural, text, pluralForms }: { isPlural: boolean; t
 
 export default function TranslationKeyCard({
     entry, language, pluralCategories, contributions, currentUserId,
-    canApprove, canReject, canDeleteAny, busy = false,
-    onSubmit, onUpdateOwn, onVote, onApprove, onReject, onUnapprove, onDelete,
+    canApprove, canDeleteAny, busy = false,
+    onSubmit, onUpdateOwn, onVote, onApprove, onUnapprove, onDelete,
     manage, glossaryLocks = [],
 }: TranslationKeyCardProps) {
     const { language: uiLanguage, t } = useTranslation();
     const [expanded, setExpanded] = useState(false);
-    const [showAllContributions, setShowAllContributions] = useState(false);
     const [suggestion, setSuggestion] = useState('');
     const [pluralDraft, setPluralDraft] = useState<Partial<Record<CldrCategory, string>>>({});
     const [submitting, setSubmitting] = useState(false);
@@ -100,7 +99,11 @@ export default function TranslationKeyCard({
     }, [language]);
 
     const official = contributions.find((c) => c.status === 'approved');
-    const mine = currentUserId ? contributions.find((c) => c.author?.id === currentUserId) : undefined;
+    // A contributor can hold up to MAX_OWN_SUGGESTIONS suggestions for the same key+language at
+    // once (matches the backend's own cap) — the compose form below hides once they've used all
+    // of them, same as it always hid once they had any suggestion back when the limit was 1.
+    const MAX_OWN_SUGGESTIONS = 3;
+    const myCount = currentUserId ? contributions.filter((c) => c.author?.id === currentUserId).length : 0;
 
     // Approved first, then the viewer's own suggestion (if it isn't already the approved one),
     // then everyone else by vote count.
@@ -111,9 +114,6 @@ export default function TranslationKeyCard({
         const diff = rank(a) - rank(b);
         return diff !== 0 ? diff : b.votes_count - a.votes_count;
     });
-
-    const COLLAPSE_THRESHOLD = 5;
-    const visibleContributions = showAllContributions ? sorted : sorted.slice(0, COLLAPSE_THRESHOLD);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -188,23 +188,23 @@ export default function TranslationKeyCard({
             >
                 <div className={cn('w-2 h-2 rounded-full flex-shrink-0',
                     official ? 'bg-emerald-500' : contributions.length > 0 ? 'bg-amber-400' : 'bg-zinc-600')} />
-                <code className="text-xs font-mono text-zinc-400 flex-shrink-0 w-44 truncate">{entry.key}</code>
                 <p className={cn('text-xs text-zinc-300 flex-1', expanded ? 'whitespace-pre-wrap break-words' : 'truncate')}>{entry.base_text}</p>
-                {entry.is_plural && (
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-violet-400 bg-violet-500/10 border border-violet-500/20 rounded px-1.5 py-0.5 flex-shrink-0">{t('pluralLabel')}</span>
-                )}
-                {official && (
-                    <span className="text-xs text-emerald-400 truncate max-w-[160px] flex-shrink-0">{CHECK_MARK} {official.text}</span>
-                )}
                 {contributions.length > 0 && (
-                    <span className="text-[10px] font-bold text-zinc-500 bg-zinc-800 border border-zinc-700 rounded-full px-2 py-0.5 flex-shrink-0">
-                        {contributions.length}
-                    </span>
+                    <span className="text-[10px] font-bold text-zinc-500 flex-shrink-0">{contributions.length}</span>
                 )}
                 <ChevronDown className={cn('w-4 h-4 text-zinc-600 flex-shrink-0 transition-transform', expanded && 'rotate-180')} />
             </button>
 
-            {expanded && (
+            <AnimatePresence initial={false}>
+                {expanded && (
+                    <motion.div
+                        key="body"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2, ease: 'easeInOut' }}
+                        className="overflow-hidden"
+                    >
                 <div className="border-t border-zinc-800 p-4 space-y-3 bg-zinc-900/20">
                     {manage && editingKey ? (
                         <div className="space-y-2 bg-zinc-900 border border-zinc-700 rounded-xl p-3">
@@ -260,25 +260,50 @@ export default function TranslationKeyCard({
                         )
                     )}
 
-                    {official && (
-                        <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2 space-y-1">
-                            <div className="flex items-center gap-2">
-                                <Check className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                                <div className="flex-1 text-sm text-emerald-300">
-                                    <TranslationText isPlural={entry.is_plural} text={official.text} pluralForms={official.plural_forms} />
-                                </div>
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-500/70 flex-shrink-0">{t('officialLabel')}</span>
-                            </div>
-                        </div>
-                    )}
-
                     {sorted.length > 0 && (
-                        <div className="space-y-2">
-                            {visibleContributions.map((c) => {
+                        <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                            {sorted.map((c) => {
                                 const isMine = !!currentUserId && c.author?.id === currentUserId;
                                 const canDelete = isMine || canDeleteAny;
                                 const isEditing = editingContributionId === c.id;
                                 const missingLocks = glossaryLocks.filter((l) => !containsWholeWord(c.text, l.locked));
+                                // Shared between the desktop position (right of the row, unchanged) and the
+                                // mobile/web-mobile-view position (its own row under the text, same place a
+                                // normal post puts like/reply/repost) — defined once so the 5 conditional
+                                // buttons aren't duplicated, only relocated per breakpoint.
+                                const actionButtons = (
+                                    <>
+                                        <button
+                                            onClick={() => onVote(c)}
+                                            disabled={!currentUserId}
+                                            className={cn('flex items-center gap-1 text-xs px-1.5 py-1 rounded-lg transition-colors',
+                                                c.is_voted ? 'text-pink-500' : 'text-zinc-500 hover:text-pink-400')}
+                                        >
+                                            <Heart className={cn('h-3.5 w-3.5', c.is_voted && 'fill-pink-500')} />
+                                            {c.votes_count}
+                                        </button>
+                                        {isMine && (c.status !== 'approved' || canApprove) && (
+                                            <button onClick={() => startEditingContribution(c)} title="Edit" className="text-zinc-500 hover:text-blue-400 transition-colors">
+                                                <Pencil className="w-3.5 h-3.5" />
+                                            </button>
+                                        )}
+                                        {canApprove && c.status !== 'approved' && (
+                                            <button onClick={() => onApprove(c)} disabled={busy} title="Approve" className="text-zinc-500 hover:text-emerald-400 transition-colors disabled:opacity-40">
+                                                <Check className="w-4 h-4" />
+                                            </button>
+                                        )}
+                                        {canApprove && c.status === 'approved' && onUnapprove && (
+                                            <button onClick={() => onUnapprove(c)} disabled={busy} title="Unapprove (back to pending)" className="text-zinc-500 hover:text-amber-400 transition-colors disabled:opacity-40">
+                                                <RotateCcw className="w-3.5 h-3.5" />
+                                            </button>
+                                        )}
+                                        {canDelete && (
+                                            <button onClick={() => onDelete(c)} disabled={busy} title="Delete" className="text-zinc-500 hover:text-red-400 transition-colors disabled:opacity-40">
+                                                <Trash2 className="w-4 h-4" />
+                                            </button>
+                                        )}
+                                    </>
+                                );
                                 return (
                                     <div key={c.id} className={cn('rounded-lg border p-2.5',
                                         c.status === 'approved' ? 'bg-emerald-500/5 border-emerald-500/20' : 'bg-zinc-900 border-zinc-800')}>
@@ -291,20 +316,42 @@ export default function TranslationKeyCard({
                                                 />
                                             </Link>
                                             <div className="flex-1 min-w-0">
-                                                <div className="flex items-center gap-1.5 flex-wrap text-xs">
+                                                {/* Desktop — unchanged: wraps onto a second line rather than truncate. */}
+                                                <div className="hidden md:flex items-center gap-1.5 flex-wrap text-xs">
                                                     <Link href={c.author ? `/${c.author.username}` : '#'} className="font-semibold text-zinc-300 hover:text-white">
-                                                        {c.author?.username ?? t('unknownLabel')}
+                                                        {c.author?.real_name || c.author?.username || t('unknownLabel')}
                                                     </Link>
+                                                    {c.author && (
+                                                        <Link href={`/${c.author.username}`} className="text-zinc-600 hover:text-zinc-400">
+                                                            {formatHandle(c.author.username)}
+                                                        </Link>
+                                                    )}
                                                     <span className="text-zinc-700" aria-hidden="true">{MIDDLE_DOT}</span>
                                                     <span className="text-zinc-600" suppressHydrationWarning>{getRelativeTime(c.created_at, uiLanguage)}</span>
                                                     {c.status === 'approved' && (
-                                                        <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-400">
-                                                            <Sparkles className="w-2.5 h-2.5" /> {t('approved').toUpperCase()}
-                                                        </span>
+                                                        <span className="text-[10px] font-bold text-emerald-400">{t('approved').toUpperCase()}</span>
                                                     )}
-                                                    {isMine && <span className="text-[10px] font-bold text-blue-400">{t('youLabel')}</span>}
+                                                    {isMine && c.status !== 'approved' && <span className="text-[10px] font-bold text-blue-400">{t('youLabel')}</span>}
                                                     {missingLocks.length > 0 && (
                                                         <span title={`Missing glossary term(s): ${missingLocks.map((l) => `"${l.locked}"`).join(', ')}`}>
+                                                            <AlertCircle className="w-3 h-3 text-amber-500" />
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                {/* Mobile / web-mobile-view — one line, ellipsis-truncated as a whole
+                                                    (matches native's nested-Text technique) so a long name/handle
+                                                    can't push "APPROVED"/the time onto a second line. */}
+                                                <div className="flex md:hidden items-center gap-1.5">
+                                                    <p className="flex-1 min-w-0 truncate text-xs">
+                                                        <span className="font-semibold text-zinc-300">{c.author?.real_name || c.author?.username || t('unknownLabel')}</span>
+                                                        {c.author && <span className="text-zinc-600"> {formatHandle(c.author.username)}</span>}
+                                                        <span className="text-zinc-700"> {MIDDLE_DOT} </span>
+                                                        <span className="text-zinc-600" suppressHydrationWarning> {getRelativeTime(c.created_at, uiLanguage)}</span>
+                                                        {c.status === 'approved' && <span className="font-bold text-emerald-400"> {t('approved').toUpperCase()}</span>}
+                                                        {isMine && c.status !== 'approved' && <span className="font-bold text-blue-400"> {t('youLabel')}</span>}
+                                                    </p>
+                                                    {missingLocks.length > 0 && (
+                                                        <span title={`Missing glossary term(s): ${missingLocks.map((l) => `"${l.locked}"`).join(', ')}`} className="flex-shrink-0">
                                                             <AlertCircle className="w-3 h-3 text-amber-500" />
                                                         </span>
                                                     )}
@@ -334,65 +381,30 @@ export default function TranslationKeyCard({
                                                         </div>
                                                     </div>
                                                 ) : (
-                                                    <div className="text-sm text-white mt-1">
-                                                        <TranslationText isPlural={entry.is_plural} text={c.text} pluralForms={c.plural_forms} />
-                                                    </div>
+                                                    <>
+                                                        <div className="text-sm text-white mt-1">
+                                                            <TranslationText isPlural={entry.is_plural} text={c.text} pluralForms={c.plural_forms} />
+                                                        </div>
+                                                        {/* Mobile / web-mobile-view — action row under the text. */}
+                                                        <div className="flex md:hidden items-center gap-3 mt-2">
+                                                            {actionButtons}
+                                                        </div>
+                                                    </>
                                                 )}
                                             </div>
                                             {!isEditing && (
-                                                <div className="flex items-center gap-1.5 flex-shrink-0">
-                                                    <button
-                                                        onClick={() => onVote(c)}
-                                                        disabled={!currentUserId}
-                                                        className={cn('flex items-center gap-1 text-xs px-1.5 py-1 rounded-lg transition-colors',
-                                                            c.is_voted ? 'text-pink-500' : 'text-zinc-500 hover:text-pink-400')}
-                                                    >
-                                                        <Heart className={cn('h-3.5 w-3.5', c.is_voted && 'fill-pink-500')} />
-                                                        {c.votes_count}
-                                                    </button>
-                                                    {isMine && (
-                                                        <button onClick={() => startEditingContribution(c)} title="Edit" className="text-zinc-500 hover:text-blue-400 transition-colors">
-                                                            <Pencil className="w-3.5 h-3.5" />
-                                                        </button>
-                                                    )}
-                                                    {canApprove && c.status !== 'approved' && (
-                                                        <button onClick={() => onApprove(c)} disabled={busy} title="Approve" className="text-zinc-500 hover:text-emerald-400 transition-colors disabled:opacity-40">
-                                                            <Check className="w-4 h-4" />
-                                                        </button>
-                                                    )}
-                                                    {canApprove && c.status === 'approved' && onUnapprove && (
-                                                        <button onClick={() => onUnapprove(c)} disabled={busy} title="Unapprove (back to pending)" className="text-zinc-500 hover:text-amber-400 transition-colors disabled:opacity-40">
-                                                            <RotateCcw className="w-3.5 h-3.5" />
-                                                        </button>
-                                                    )}
-                                                    {canReject && c.status !== 'rejected' && (
-                                                        <button onClick={() => onReject(c)} disabled={busy} title="Reject" className="text-zinc-500 hover:text-amber-400 transition-colors disabled:opacity-40">
-                                                            <XIcon className="w-4 h-4" />
-                                                        </button>
-                                                    )}
-                                                    {canDelete && (
-                                                        <button onClick={() => onDelete(c)} disabled={busy} title="Delete" className="text-zinc-500 hover:text-red-400 transition-colors disabled:opacity-40">
-                                                            <Trash2 className="w-4 h-4" />
-                                                        </button>
-                                                    )}
+                                                <div className="hidden md:flex items-center gap-1.5 flex-shrink-0">
+                                                    {actionButtons}
                                                 </div>
                                             )}
                                         </div>
                                     </div>
                                 );
                             })}
-                            {sorted.length > COLLAPSE_THRESHOLD && (
-                                <button
-                                    onClick={() => setShowAllContributions(!showAllContributions)}
-                                    className="text-[11px] text-emerald-500 hover:text-emerald-400 hover:underline font-semibold transition-colors"
-                                >
-                                    {showAllContributions ? t('showLess') : `${t('showMore')} (${sorted.length - COLLAPSE_THRESHOLD})`}
-                                </button>
-                            )}
                         </div>
                     )}
 
-                    {!mine && (
+                    {myCount < MAX_OWN_SUGGESTIONS && (
                         currentUserId ? (
                             entry.is_plural ? (
                                 <form onSubmit={handleSubmit} className="space-y-2 pt-1">
@@ -410,7 +422,7 @@ export default function TranslationKeyCard({
                                             className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-3 py-2 rounded-lg text-xs font-bold transition-all flex-shrink-0"
                                         >
                                             {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                                            {t('submit')}
+                                            <span className="hidden md:inline">{t('submit')}</span>
                                         </button>
                                     </div>
                                 </form>
@@ -428,7 +440,7 @@ export default function TranslationKeyCard({
                                         className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-3 py-2 rounded-lg text-xs font-bold transition-all flex-shrink-0"
                                     >
                                         {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                                        {t('submit')}
+                                        <span className="hidden md:inline">{t('submit')}</span>
                                     </button>
                                 </form>
                             )
@@ -445,7 +457,9 @@ export default function TranslationKeyCard({
                         </div>
                     )}
                 </div>
-            )}
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </div>
     );
 }

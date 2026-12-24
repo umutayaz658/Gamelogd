@@ -1,5 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import useSWR from 'swr';
+import { SharedValue, useSharedValue } from 'react-native-reanimated';
 
 import api, { fetcher } from '@/lib/api';
 import { useAuth } from './AuthContext';
@@ -21,6 +22,39 @@ interface NotificationContextValue {
   // detail screen already can, see (tabs)/_layout.tsx.
   isChatFullscreen: boolean;
   setChatFullscreen: (value: boolean) => void;
+  // Generic version of the same mechanism for any other screen nested under (tabs) that
+  // needs the bottom bar gone while it's focused — e.g. the dashboard screens, where the
+  // keyboard opening over a text field otherwise leaves BottomBarStack floating right
+  // above the keyboard (the whole (tabs) window resizes on Android's default
+  // adjustResize, but BottomBarStack itself doesn't know to get out of the way). Kept
+  // separate from isChatFullscreen rather than reusing it, since "chat fullscreen" is a
+  // misleading name for a settings form.
+  isBottomBarHidden: boolean;
+  setBottomBarHidden: (value: boolean) => void;
+  // Mirrors web's MobileTabBar.tsx own "close the drawer on any tap outside the nav bar"
+  // document-level mousedown listener — RN has no generic equivalent, so instead any
+  // screen/component that opens something else overtaking the UI (currently: TopHeader's
+  // search overlay) calls requestCollapseDrawer() explicitly. MobileTabBar watches this
+  // token and collapses its own expanded News/Recommended drawer in response; the token
+  // (not a boolean) so firing it twice in a row without MobileTabBar re-rendering between
+  // still reliably triggers a change.
+  collapseDrawerToken: number;
+  requestCollapseDrawer: () => void;
+  // Mirrors web's per-page `useHideOnScroll()` (frontend/src/hooks/useHideOnScroll.ts) —
+  // there it's called once inside MobileTabBar itself, reading a single continuous
+  // `window.scrollY`; here each screen's own FlatList has its own separate scroll
+  // timeline, so `mobile/src/lib/hooks/useHideOnScroll.ts` is called per-screen instead,
+  // all writing into this one shared value so MobileTabBar/BottomBarStack's FAB (which
+  // live outside any single screen) can react to whichever one is currently focused.
+  // A Reanimated SharedValue, not React state: every screen that's ever been visited
+  // stays mounted (Expo Router keeps tab screens alive), so each one has its own live
+  // `useHideOnScroll()` subscribed to this — plain state would re-render ALL of them on
+  // every scroll-direction change, not just the focused one, and that fan-out cost (worse
+  // the more screens you'd visited) is what made the hide/show start feeling laggy after
+  // navigating around for a while. A shared value's `.value` mutation never goes through
+  // React's render cycle at all, on either the writing or the reading (MobileTabBar/FAB's
+  // own useAnimatedStyle) side — same reasoning as this file's own `drawerProgress`.
+  scrollHiddenBottomBar: SharedValue<number>;
 }
 
 const NotificationContext = createContext<NotificationContextValue | undefined>(undefined);
@@ -35,6 +69,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { subscribe } = useRealtimeSocket();
   const [isChatFullscreen, setChatFullscreen] = useState(false);
+  const [isBottomBarHidden, setBottomBarHidden] = useState(false);
+  const [collapseDrawerToken, setCollapseDrawerToken] = useState(0);
+  const requestCollapseDrawer = useCallback(() => setCollapseDrawerToken((t) => t + 1), []);
+  const scrollHiddenBottomBar = useSharedValue(0);
 
   const { data, mutate } = useSWR<Counts>(user ? '/users/counts/' : null, fetcher, {
     refreshInterval: 60000,
@@ -79,8 +117,24 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       markMessagesRead,
       isChatFullscreen,
       setChatFullscreen,
+      isBottomBarHidden,
+      setBottomBarHidden,
+      collapseDrawerToken,
+      requestCollapseDrawer,
+      scrollHiddenBottomBar,
     }),
-    [unreadNotifications, unreadMessages, fetchCounts, markNotificationsRead, markMessagesRead, isChatFullscreen]
+    [
+      unreadNotifications,
+      unreadMessages,
+      fetchCounts,
+      markNotificationsRead,
+      markMessagesRead,
+      isChatFullscreen,
+      isBottomBarHidden,
+      collapseDrawerToken,
+      requestCollapseDrawer,
+      scrollHiddenBottomBar,
+    ]
   );
 
   return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>;

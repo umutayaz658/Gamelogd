@@ -516,7 +516,7 @@ export default function PostCard({ post, isDetailView = false, showAbsoluteTimes
                                     </span>
                                 )}
                             </Link>
-                            {author.type === 'user' ? (
+                            {author.type === 'user' && (
                                 <Link
                                     href={authorLink}
                                     className="text-zinc-500 text-sm hover:text-zinc-400 min-w-0 shrink truncate"
@@ -524,11 +524,13 @@ export default function PostCard({ post, isDetailView = false, showAbsoluteTimes
                                 >
                                     {formatHandle(author.slug.toString().toLowerCase())}
                                 </Link>
-                            ) : author.type === 'organisation' ? (
-                                <span className="text-zinc-500 text-[10px] font-bold px-2 py-0.5 bg-zinc-800 border border-zinc-800 rounded uppercase select-none tracking-wider flex-shrink-0">
-                                    {author.type}
-                                </span>
-                            ) : null}
+                            )}
+                            {/* No badge for 'organisation'/'project' — a devlog's only creatable
+                                identity today is "as a project" (CreateDevlogModal always sends
+                                author_identity: 'project'; the old "Publish As" picker that could
+                                also post as the organisation is gone), and there are zero
+                                organisation-authored posts left in the database to render this
+                                for either (verified directly, not just inferred from the UI). */}
                             <span className="text-zinc-700 text-sm flex-shrink-0" aria-hidden="true">{DOT_SEPARATOR}</span>
                             {showAbsoluteTimestamp ? (
                                 <span className="text-zinc-500 text-sm flex-shrink-0" suppressHydrationWarning>

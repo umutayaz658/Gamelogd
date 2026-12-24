@@ -268,16 +268,22 @@ export function getFilterGroup(type: NotificationType): 'mentions' | 'follow_req
 }
 
 // Faz 4 decision 6: a notification's target_url can point at a screen mobile doesn't have
-// yet (organisation/project profiles — Faz 6). This allowlist is mobile-only (web has no
-// equivalent — every target_url it produces has a real page): it lets a tap through only
-// to routes that actually exist right now, so tapping an org-invite notification does
-// nothing instead of `router.push`-ing into a route Expo Router can't resolve.
+// yet (organisation/project profiles — Faz 6, now shipped). This allowlist is mobile-only
+// (web has no equivalent — every target_url it produces has a real page): it lets a tap
+// through only to routes that actually exist right now, so tapping an org-invite
+// notification does nothing instead of `router.push`-ing into a route Expo Router can't
+// resolve. No `/news/<id>` pattern is added here — confirmed via
+// backend/api/serializers.py's get_target_url that no notification type ever produces
+// one (post/review likes-replies-mentions on a news comment resolve to that post's own
+// /status/<id>, not a news route).
 const ALLOWED_TARGET_PATTERNS = [
   /^\/[^/]+$/, // /<username>
   /^\/[^/]+\/status\/[^/]+$/, // /<username>/status/<id>
   /^\/[^/]+\/review\/[^/]+$/, // /<username>/review/<id>
   /^\/[^/]+\/games$/, // /<username>/games
   /^\/messages\/\d+$/, // /messages/<id> (conversation thread — Faz 5 Grup I)
+  /^\/projects\/\d+$/, // /projects/<id> (project_invite(_accepted), project_followed — Faz 6)
+  /^\/organisations\/[^/]+$/, // /organisations/<slug> (org_invite(_accepted), ownership transfer — Faz 6)
 ];
 
 // Web's target_url for conversation-related notifications (message_request, group_invite,

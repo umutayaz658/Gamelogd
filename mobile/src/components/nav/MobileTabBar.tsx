@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
-import { Bell, ChevronUp, Hash, Home, LogIn, LucideIcon, MessageSquare, Newspaper, Sparkles } from 'lucide-react-native';
+import { Bell, ChevronUp, Home, LogIn, LucideIcon, MessageSquare, Newspaper, Search, Sparkles } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { SharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 
@@ -92,7 +92,7 @@ interface MobileTabBarProps {
 
 export default function MobileTabBar({ onLayout, drawerProgress }: MobileTabBarProps) {
   const { user } = useAuth();
-  const { unreadNotifications, unreadMessages } = useNotifications();
+  const { unreadNotifications, unreadMessages, collapseDrawerToken, scrollHiddenBottomBar } = useNotifications();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const [expanded, setExpanded] = useState(false);
@@ -100,6 +100,30 @@ export default function MobileTabBar({ onLayout, drawerProgress }: MobileTabBarP
   // rather than on every frame of the drawer's animation — see below.
   const [baseHeight, setBaseHeight] = useState(0);
   const safeAreaBottom = Math.max(insets.bottom, 8);
+  const hideDistance = baseHeight + safeAreaBottom + (expanded ? TAB_BAR_HEIGHT : 0);
+
+  // Resets the bar to visible on every route change — covers both a tab tap (which can
+  // only ever happen while this bar is visible and tappable in the first place, so it was
+  // already about to show this) and any other navigation (a pushed detail screen, a
+  // notification's target_url), so nothing is ever left stuck hidden by whatever scroll
+  // state the previously-focused screen happened to be in. Not every screen wires
+  // useHideOnScroll() (yet) — this is the one thing that's always mounted regardless of
+  // which screen is active, so it's the only place that can reliably catch navigations
+  // away from a screen that left this hidden.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/immutability
+    scrollHiddenBottomBar.value = withTiming(0, { duration: 300 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+
+  // Mirrors web's "translate-y-full/translate-y-0, 300ms ease-out" (frontend's
+  // MobileTabBar.tsx) — 0 = fully visible, 1 = slid completely off-screen below the safe
+  // area. Reads scrollHiddenBottomBar directly rather than mirroring it into a local
+  // shared value — see that field's own comment for why it's a SharedValue in the first
+  // place (this read never goes through React's render cycle either).
+  const hideAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: scrollHiddenBottomBar.value * hideDistance }],
+  }));
 
   // Mirrors web's own mechanism exactly: an always-mounted, overflow-hidden row whose
   // height animates between 0 and TAB_BAR_HEIGHT (web: height 0px <-> 3.5rem, 300ms) —
@@ -139,6 +163,20 @@ export default function MobileTabBar({ onLayout, drawerProgress }: MobileTabBarP
     setExpandedAnimated(false);
   };
 
+  // Mirrors web's own "close the drawer on any tap outside the nav bar" document-level
+  // listener (frontend/src/components/MobileTabBar.tsx) via the two triggers RN can
+  // actually observe generically: any navigation away (pathname changing — covers every
+  // route change regardless of what triggered it, not just this bar's own tab taps, which
+  // already collapse before navigating anyway) and any other component explicitly
+  // requesting it (collapseDrawerToken — currently just TopHeader's search overlay
+  // opening, which isn't a navigation at all). Both run collapse()'s own
+  // already-collapsed bail-out, so firing on mount/redundantly is harmless.
+  useEffect(() => {
+    const timeout = setTimeout(() => collapse(), 0);
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, collapseDrawerToken]);
+
   // navigate (not push/replace) — these are lateral, equal-weight tab switches, not
   // drill-down navigation. The 6 destinations below live inside (tabs)/(main)/'s nested
   // <Tabs> group, which keeps each one mounted; navigate() reuses that already-mounted
@@ -161,7 +199,7 @@ export default function MobileTabBar({ onLayout, drawerProgress }: MobileTabBarP
   if (!user) {
     const anonymousTabs: TabItem[] = [
       { key: 'home', href: '/', label: 'Home', Icon: Home },
-      { key: 'explore', href: '/explore', label: 'Explore', Icon: Hash },
+      { key: 'explore', href: '/explore', label: 'Explore', Icon: Search },
       { key: 'news', href: '/news', label: 'News', Icon: Newspaper },
       { key: 'login', href: '/login', label: 'Login', Icon: LogIn },
     ];
@@ -186,7 +224,7 @@ export default function MobileTabBar({ onLayout, drawerProgress }: MobileTabBarP
   }
 
   return (
-    <View className="border-t border-zinc-800 bg-zinc-900">
+    <Animated.View style={hideAnimatedStyle} className="border-t border-zinc-800 bg-zinc-900">
       {/* Only this row is measured — its own size never changes on its own, so `onLayout`
           fires once (practically) rather than on every frame of the drawer's animation. */}
       <View onLayout={(e) => setBaseHeight(e.nativeEvent.layout.height)} style={{ height: TAB_BAR_HEIGHT }} className="flex-row">
@@ -196,7 +234,7 @@ export default function MobileTabBar({ onLayout, drawerProgress }: MobileTabBarP
           onPress={() => navigate('/')}
         />
         <TabButton
-          item={{ key: 'explore', href: '/explore', label: 'Explore', Icon: Hash }}
+          item={{ key: 'explore', href: '/explore', label: 'Explore', Icon: Search }}
           active={isActive(pathname, '/explore')}
           onPress={() => navigate('/explore')}
         />
@@ -257,6 +295,6 @@ export default function MobileTabBar({ onLayout, drawerProgress }: MobileTabBarP
           that's the main row when collapsed or the drawer when open), instead of
           duplicated onto each row. */}
       <View style={{ height: safeAreaBottom }} />
-    </View>
+    </Animated.View>
   );
 }

@@ -342,14 +342,11 @@ class CommunityTranslation(models.Model):
                 condition=models.Q(status='approved'),
                 name='uniq_approved_ct_per_key_lang',
             ),
-            # Anti-spam: one live suggestion per user per string. Rejected rows are excluded so a
-            # user whose suggestion was rejected can submit a revised one.
-            models.UniqueConstraint(
-                fields=['project', 'key', 'language', 'author'],
-                condition=~models.Q(status='rejected'),
-                name='uniq_ct_author_per_key_lang',
-            ),
         ]
+        # Anti-spam used to be a hard DB constraint capping one live suggestion per user per
+        # string (uniq_ct_author_per_key_lang, dropped in a later migration) — raised to a cap
+        # of 3, which isn't expressible as a UniqueConstraint (it's a count, not a uniqueness
+        # rule), so it's enforced in CommunityTranslationSerializer.validate() instead.
 
     def __str__(self):
         return f"{self.language} suggestion for {self.key} on {self.project.title}"

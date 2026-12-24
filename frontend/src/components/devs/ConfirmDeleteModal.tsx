@@ -1,4 +1,7 @@
+'use client';
+
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, X } from 'lucide-react';
 import { useTranslation } from '@/lib/useTranslation';
 
@@ -19,7 +22,12 @@ export default function ConfirmDeleteModal({ isOpen, title, description, onConfi
 
     const isWarning = variant === 'warning';
 
-    return (
+    // Rendered via a portal straight into <body> — same reasoning as InviteModal.tsx: a caller
+    // may render this inside an animate-in/backdrop-blur wrapper, which establishes a new
+    // containing block for `position: fixed` and would otherwise trap this modal inside that
+    // ancestor instead of centering it in the actual viewport. `isOpen` is only ever flipped
+    // true from a client-side event handler, so `document` is guaranteed to exist here.
+    return createPortal(
         <div
             className="fixed inset-0 z-[100000] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
             onClick={onCancel}
@@ -65,6 +73,7 @@ export default function ConfirmDeleteModal({ isOpen, title, description, onConfi
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }

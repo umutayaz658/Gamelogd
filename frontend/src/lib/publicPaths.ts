@@ -18,7 +18,11 @@ const PUBLIC_CONTENT_PREFIXES = ['/games', '/developer', '/news', '/organisation
 // Shapes under the [username] catch-most segment that are public/indexable. Anything else
 // under an unreserved first segment (e.g. /{username}/recommended) falls through to
 // default-deny (still gated).
-const PUBLIC_USERNAME_SUFFIXES = [/^$/, /^\/games$/, /^\/review\/[^/]+$/, /^\/status\/[^/]+$/];
+const PUBLIC_USERNAME_SUFFIXES = [
+    /^$/, /^\/games$/,
+    /^\/review\/[^/]+$/, /^\/review\/[^/]+\/quotes$/,
+    /^\/status\/[^/]+$/, /^\/status\/[^/]+\/quotes$/,
+];
 
 // Auth-flow pages reachable with no token (and a logged-in visitor is bounced away from
 // these back to '/' — see middleware.ts).

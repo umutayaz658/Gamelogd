@@ -244,13 +244,15 @@ class CommunityTranslationTests(TestCase):
         })
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
 
-    def test_duplicate_suggestion_by_same_author_rejected(self):
+    def test_same_author_can_hold_up_to_three_suggestions_not_a_fourth(self):
         self.client.force_authenticate(user=self.contributor)
-        self.client.post('/api/community-translations/', {
-            'project': self.project.id, 'key': 'mainMenu.play', 'language': 'tr', 'text': 'Oyna',
-        })
+        for text in ('Oyna', 'Oyna 2', 'Oyna 3'):
+            resp = self.client.post('/api/community-translations/', {
+                'project': self.project.id, 'key': 'mainMenu.play', 'language': 'tr', 'text': text,
+            })
+            self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
         resp = self.client.post('/api/community-translations/', {
-            'project': self.project.id, 'key': 'mainMenu.play', 'language': 'tr', 'text': 'Oyna 2',
+            'project': self.project.id, 'key': 'mainMenu.play', 'language': 'tr', 'text': 'Oyna 4',
         })
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
 

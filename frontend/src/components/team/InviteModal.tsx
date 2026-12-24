@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Check, Mail, Search, UserPlus, X } from 'lucide-react';
 import api from '@/lib/api';
@@ -118,7 +119,13 @@ export default function InviteModal({ scope, legacyRoleOptions, roles, quickAddO
         </div>
     );
 
-    return (
+    if (typeof document === 'undefined') return null;
+
+    // Rendered via a portal straight into <body> — same reasoning as SideDrawer.tsx: an
+    // ancestor somewhere in MemberManager's tree (e.g. an animate-in/backdrop-blur wrapper)
+    // establishes a new containing block for `position: fixed`, which otherwise traps this
+    // modal inside that ancestor instead of centering it in the actual viewport.
+    return createPortal(
         <div className="fixed inset-0 z-[100000] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
             onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
             <div className="bg-zinc-950 border border-zinc-800 rounded-2xl w-full max-w-3xl shadow-2xl animate-in slide-in-from-bottom-4 duration-300 h-[75vh] max-h-[680px] flex flex-col overflow-hidden">
@@ -219,6 +226,7 @@ export default function InviteModal({ scope, legacyRoleOptions, roles, quickAddO
                     </motion.div>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }

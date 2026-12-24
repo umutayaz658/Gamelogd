@@ -207,7 +207,7 @@ export default function LocalisationManager() {
     // The single shared source of every suggestion/vote/approval — same model, same rows, same
     // API the public project page's Localisation tab reads and writes. A team member suggesting
     // a translation here is visible to the public immediately, and vice versa.
-    const { contributions, refetch: refetchContributions, forKeyLang, submit, update, vote, approve, reject, unapprove, remove } = useProjectTranslations(projectId);
+    const { contributions, refetch: refetchContributions, forKeyLang, submit, update, vote, approve, unapprove, remove } = useProjectTranslations(projectId);
     // Read-only, resolved (fallback-applied) language list + plural categories — the exact same
     // endpoint/shape the public panel uses, so the two surfaces can never disagree on which
     // languages a project supports or which plural forms a given language needs.
@@ -215,7 +215,6 @@ export default function LocalisationManager() {
 
     const canEditKey = hasPermission('localisation.key.create');
     const canApprove = hasPermission('community_translation.approve');
-    const canReject = hasPermission('community_translation.reject');
     const canDeleteAny = hasPermission('community_translation.delete');
     const canDeleteKey = hasPermission('localisation.key.delete');
     const canManageGlossary = hasPermission('localisation.glossary.manage');
@@ -360,14 +359,6 @@ export default function LocalisationManager() {
         approve(c)
             .then(() => logActivity('translation_approved', `"${c.key}" approved for ${c.language}.`, '✅'))
             .catch((err) => toast.error(err.response?.data?.detail || 'Failed to approve translation.'))
-            .finally(() => setBusyId(null));
-    };
-
-    const handleReject = (c: CommunityTranslation) => {
-        setBusyId(c.id);
-        reject(c)
-            .then(() => logActivity('translation_rejected', `"${c.key}" rejected for ${c.language}.`, '❌'))
-            .catch((err) => toast.error(err.response?.data?.detail || 'Failed to reject translation.'))
             .finally(() => setBusyId(null));
     };
 
@@ -541,14 +532,12 @@ export default function LocalisationManager() {
                                         contributions={forKeyLang(entry.key, activeLang)}
                                         currentUserId={user?.id ?? null}
                                         canApprove={canApprove}
-                                        canReject={canReject}
                                         canDeleteAny={canDeleteAny}
                                         busy={busyId !== null}
                                         onSubmit={handleSubmit}
                                         onUpdateOwn={handleUpdateOwn}
                                         onVote={vote}
                                         onApprove={handleApprove}
-                                        onReject={handleReject}
                                         onUnapprove={handleUnapprove}
                                         onDelete={(c) => setDeleteTarget(c)}
                                         glossaryLocks={matchGlossaryLocks(entry.baseText, glossary, activeLang)}

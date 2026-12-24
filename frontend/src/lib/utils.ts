@@ -71,6 +71,10 @@ export function getMediaUrl(path: string | null | undefined): string | null {
  */
 export function isUnreachableForImageOptimizer(url: string): boolean {
     return /^https?:\/\/(localhost|127\.0\.0\.1):/.test(url)
+        // RFC1918 private ranges: dev backend echoes back whatever Host header the
+        // originating request used (e.g. a LAN IP), which Next's image optimizer then
+        // refuses to proxy-fetch as a private-IP SSRF risk.
+        || /^https?:\/\/(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(url)
         || /^https:\/\/(ui-avatars\.com|placehold\.co)\//.test(url);
 }
 

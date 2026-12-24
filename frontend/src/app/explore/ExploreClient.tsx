@@ -26,6 +26,32 @@ function ExploreContent() {
 
     const hashtagParam = searchParams?.get('hashtag') || null;
 
+    // Click-and-drag horizontal scroll for the filter pill row below, as a fallback for
+    // a broken/absent scroll wheel — the row's own scrollbar is hidden (no-scrollbar), so
+    // without this there'd be no way to reach pills past the visible edge except an
+    // actual trackpad/wheel gesture. `moved` gates each pill's own onClick so a drag
+    // doesn't also fire whichever pill the pointer happened to release over.
+    const pillRowRef = useRef<HTMLDivElement>(null);
+    const dragState = useRef({ isDragging: false, startX: 0, scrollLeft: 0, moved: false });
+
+    const handlePillRowMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+        const el = pillRowRef.current;
+        if (!el) return;
+        dragState.current = { isDragging: true, startX: e.pageX - el.offsetLeft, scrollLeft: el.scrollLeft, moved: false };
+    };
+    const handlePillRowMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+        const el = pillRowRef.current;
+        if (!el || !dragState.current.isDragging) return;
+        e.preventDefault();
+        const x = e.pageX - el.offsetLeft;
+        const walk = x - dragState.current.startX;
+        if (Math.abs(walk) > 5) dragState.current.moved = true;
+        el.scrollLeft = dragState.current.scrollLeft - walk;
+    };
+    const handlePillRowMouseUp = () => {
+        dragState.current.isDragging = false;
+    };
+
     // Filter pills: "For You" + "Trending" (shown to everyone), then "News" pinned as
     // the 3rd pill when the user follows it, followed by their remaining registered
     // interests (User.interests) — restores the original pre-testing pill set instead
@@ -144,12 +170,14 @@ function ExploreContent() {
 
                             <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 pb-4">
 
-                                {/* Mobile + logged-out only: LeftSidebar (with its embedded
-                                    SidebarSearch) is desktop-only, and MobileSidebarDrawer —
-                                    the mobile equivalent — is gated behind being signed in, so
-                                    an anonymous mobile visitor otherwise has no way to reach
-                                    user/organisation/project search at all. */}
-                                {isMobile && !user && <SidebarSearch />}
+                                {/* Mobile only, both signed-in and anonymous now — this used
+                                    to be an anon-only fallback (LeftSidebar/SidebarSearch is
+                                    desktop-only, MobileSidebarDrawer was the signed-in mobile
+                                    equivalent), but SidebarSearch itself moved here from that
+                                    drawer entirely (Explore's own icon is a magnifying glass
+                                    now, so it points straight at this) — desktop keeps it in
+                                    its always-visible sidebar instead, unaffected. */}
+                                {isMobile && <SidebarSearch />}
 
                                 {/* Active Hashtag Banner */}
                                 {activeHashtag && (
@@ -173,11 +201,21 @@ function ExploreContent() {
 
                                 {/* Filter Pills: For You / Trending / your registered interests */}
                                 <div className="mb-4 sticky top-0 z-20 bg-zinc-950/90 backdrop-blur-xl -mx-4 px-4">
-                                    <div className="flex overflow-x-auto gap-2 scrollbar-thin-dark pb-3">
+                                    <div
+                                        ref={pillRowRef}
+                                        onMouseDown={handlePillRowMouseDown}
+                                        onMouseMove={handlePillRowMouseMove}
+                                        onMouseUp={handlePillRowMouseUp}
+                                        onMouseLeave={handlePillRowMouseUp}
+                                        className="flex overflow-x-auto gap-2 no-scrollbar pb-1 lg:pb-3 cursor-grab active:cursor-grabbing select-none"
+                                    >
                                         {filterPills.map((pill) => (
                                             <button
                                                 key={pill.key}
-                                                onClick={() => setActiveFilter(pill.key)}
+                                                onClick={() => {
+                                                    if (dragState.current.moved) return;
+                                                    setActiveFilter(pill.key);
+                                                }}
                                                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all border ${
                                                     activeFilter === pill.key
                                                         ? 'bg-emerald-600 text-white border-emerald-500 shadow-lg shadow-emerald-950/30'

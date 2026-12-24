@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { CirclePlus, Pencil, Repeat } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -22,13 +23,23 @@ function Pill({ children }: { children: string }) {
   );
 }
 
+function DeveloperPill({ name }: { name: string }) {
+  return (
+    <Pressable
+      onPress={() => router.push(`/developer/${encodeURIComponent(name)}` as never)}
+      className="rounded-full border border-zinc-700/50 bg-zinc-900/80 px-3 py-1"
+    >
+      <Text className="text-xs font-semibold tracking-wide text-zinc-300">{name}</Text>
+    </Pressable>
+  );
+}
+
 // Port of GameDetailClient.tsx's hero section — mobile-width classes only (the base
 // Tailwind classes; md:/lg:/sm: variants never apply at phone widths so are dropped
 // entirely, matching what actually renders on web's own mobile view).
 //
-// Developer name chips are plain (non-pressable) here: web links them to
-// /developer/[name], a Faz 6 screen that doesn't exist yet — same "render faithfully,
-// wire later" treatment as other not-yet-built destinations this phase.
+// Developer name chips link to /developer/[name] (Faz 6 Grup E), matching web's own
+// GameDetailClient.tsx hero exactly.
 //
 // The Log Game/Edit Log/Log Replay buttons open LogGameModal (step 13), owned by the
 // parent screen along with the myReview fetch that decides which buttons show.
@@ -79,7 +90,7 @@ export default function GameDetailHeader({ game, myReview, onPressLogGame, onPre
           <View className="mb-4 flex-row flex-wrap items-center gap-3">
             {game.release_date && <Pill>{String(new Date(game.release_date).getFullYear())}</Pill>}
             {developers.map((dev) => (
-              <Pill key={dev}>{dev}</Pill>
+              <DeveloperPill key={dev} name={dev} />
             ))}
           </View>
 

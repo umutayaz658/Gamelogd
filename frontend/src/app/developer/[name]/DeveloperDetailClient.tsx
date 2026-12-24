@@ -10,13 +10,12 @@ import LeftSidebar from '@/components/LeftSidebar';
 import FilterDropdown from '@/components/FilterDropdown';
 import Image from 'next/image';
 import { useTranslation } from '@/lib/useTranslation';
+import { Calendar, Gamepad2, Globe, Shuffle } from 'lucide-react';
+import { getCompactPageNumbers } from '@/lib/pagination';
 
 const GAMES_PER_PAGE = 20;
 
 const COMPANY_EMOJI = '🏢';
-const REDIRECT_EMOJI = '🔀';
-const CALENDAR_EMOJI = '🗓️';
-const GLOBE_EMOJI = '🌍';
 const WEBSITE_EMOJI = '🌐';
 const EXTERNAL_LINK_ARROW = '↗';
 const CONTROLLER_EMOJI = '🎮';
@@ -56,6 +55,11 @@ export default function DeveloperDetailClient() {
     const [error, setError] = useState(false);
     const [filter, setFilter] = useState<'all' | 'developer' | 'publisher'>('all');
     const [searchQuery, setSearchQuery] = useState('');
+    // Mobile-view-only (never applies at lg+, see the `max-lg:` variants below): focusing
+    // the search input smoothly expands it to the full row width and collapses the Filter/
+    // Sort triggers out of the way, mirroring Navbar's own search-icon expand/collapse.
+    // Blurring (closing the keyboard) reverses it so the filters reappear.
+    const [isSearchFocused, setIsSearchFocused] = useState(false);
     const [sortBy, setSortBy] = useState<'date' | 'rating'>('date');
     const [currentPage, setCurrentPage] = useState(1);
 
@@ -162,30 +166,7 @@ export default function DeveloperDetailClient() {
         return filteredGames.slice(start, start + GAMES_PER_PAGE);
     }, [filteredGames, currentPage]);
 
-    const pageNumbers = useMemo(() => {
-        const pages: (number | string)[] = [];
-        if (totalPages <= 7) {
-            for (let i = 1; i <= totalPages; i++) pages.push(i);
-        } else {
-            pages.push(1);
-
-            let start = Math.max(2, currentPage - 1);
-            let end = Math.min(totalPages - 1, currentPage + 1);
-
-            if (currentPage <= 3) {
-                end = 4;
-            } else if (currentPage >= totalPages - 2) {
-                start = totalPages - 3;
-            }
-
-            if (start > 2) pages.push('...');
-            for (let i = start; i <= end; i++) pages.push(i);
-            if (end < totalPages - 1) pages.push('...');
-
-            pages.push(totalPages);
-        }
-        return pages;
-    }, [currentPage, totalPages]);
+    const pageNumbers = useMemo(() => getCompactPageNumbers(currentPage, totalPages), [currentPage, totalPages]);
 
     if (loading) {
         return (
@@ -257,8 +238,8 @@ export default function DeveloperDetailClient() {
                                                 {/* Resolved From Badge */}
                                                 {company.resolved_from && (
                                                     <div className="flex items-center gap-2 mb-4">
-                                                        <span className="text-xs text-zinc-400 bg-zinc-900/80 px-3 py-1.5 rounded-full border border-zinc-700/50 font-medium tracking-wide shadow-sm">
-                                                            {REDIRECT_EMOJI} {t('redirectedFrom')} {company.resolved_from}
+                                                        <span className="flex items-center gap-1.5 text-xs text-zinc-400 bg-zinc-900/80 px-3 py-1.5 rounded-full border border-zinc-700/50 font-medium tracking-wide shadow-sm">
+                                                            <Shuffle className="h-3 w-3" aria-hidden="true" /> {t('redirectedFrom')} {company.resolved_from}
                                                         </span>
                                                     </div>
                                                 )}
@@ -270,12 +251,12 @@ export default function DeveloperDetailClient() {
                                                 <div className="flex flex-wrap items-center gap-3 mb-8 text-sm font-medium">
                                                     {foundedYear && (
                                                         <span className="bg-zinc-800/80 text-zinc-300 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl border border-zinc-700/50 flex items-center gap-2 shadow-sm hover:bg-zinc-800 transition-colors">
-                                                            <span className="text-zinc-500" aria-hidden="true">{CALENDAR_EMOJI}</span> {t('founded')} {foundedYear}
+                                                            <Calendar className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" /> {t('founded')} {foundedYear}
                                                         </span>
                                                     )}
                                                     {company.country && (
                                                         <span className="bg-zinc-800/80 text-zinc-300 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl border border-zinc-700/50 flex items-center gap-2 shadow-sm hover:bg-zinc-800 transition-colors">
-                                                            <span className="text-zinc-500" aria-hidden="true">{GLOBE_EMOJI}</span> {t('headquarteredIn')} {COUNTRY_MAP[company.country] || `${t('countryCode')} ${company.country}`}
+                                                            <Globe className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" /> {t('headquarteredIn')} {COUNTRY_MAP[company.country] || `${t('countryCode')} ${company.country}`}
                                                         </span>
                                                     )}
                                                     {officialWebsite && (
@@ -293,7 +274,7 @@ export default function DeveloperDetailClient() {
                                                 {/* Description embedded in the hero */}
                                                 <div className="prose prose-invert max-w-none">
                                                     {company.description ? (
-                                                        <p className="text-zinc-300 leading-relaxed text-lg font-medium border-l-4 border-indigo-500/50 pl-5 py-2">
+                                                        <p className="text-zinc-300 leading-relaxed text-base md:text-lg font-medium border-l-4 border-indigo-500/50 pl-5 py-2">
                                                             {company.description}
                                                         </p>
                                                     ) : (
@@ -325,7 +306,7 @@ export default function DeveloperDetailClient() {
                                             <div className="shrink-0 w-full md:w-auto">
                                                 <div className="bg-gradient-to-br from-zinc-800/80 to-zinc-900/90 rounded-3xl p-6 md:p-8 border border-zinc-700/50 shadow-2xl flex flex-row md:flex-col items-center justify-between md:justify-center gap-4 md:gap-6 min-w-[200px] hover:border-indigo-500/40 transition-colors">
                                                     <div className="p-4 bg-zinc-900 rounded-full shadow-inner border border-zinc-800/80 flex items-center justify-center">
-                                                        <span className="text-4xl block" aria-hidden="true">{CONTROLLER_EMOJI}</span>
+                                                        <Gamepad2 className="h-9 w-9 text-zinc-200" aria-hidden="true" />
                                                     </div>
                                                     <div className="flex flex-col items-end md:items-center">
                                                         <span className="text-4xl sm:text-5xl md:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-b from-white to-zinc-400 leading-none mb-2">
@@ -345,13 +326,19 @@ export default function DeveloperDetailClient() {
                                 <div className="px-4">
                                     <div ref={gamesHeaderRef} className="mb-8 border-b border-zinc-800 pb-4">
                                         <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-                                            <svg className="w-6 h-6 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                            <Gamepad2 className="w-5 h-5 text-indigo-500" aria-hidden="true" />
                                             {t('games')}
                                         </h2>
 
-                                        <div className="flex flex-wrap items-center gap-3 mt-4">
-                                            {/* Search Input — first */}
-                                            <div className="relative flex items-center w-full sm:w-auto">
+                                        <div className="flex items-center gap-3 mt-4">
+                                            {/* Search Input — first. `max-lg:` variants only ever apply below the lg
+                                                breakpoint, so isSearchFocused's expand/collapse never touches desktop,
+                                                which stays permanently in its normal side-by-side layout. */}
+                                            <div
+                                                className={`relative flex items-center transition-all duration-300 ease-in-out lg:w-auto lg:flex-none ${
+                                                    isSearchFocused ? 'max-lg:w-full max-lg:flex-1' : 'max-lg:flex-1 max-lg:min-w-0'
+                                                }`}
+                                            >
                                                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                                                     <svg className="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                                                 </div>
@@ -360,36 +347,50 @@ export default function DeveloperDetailClient() {
                                                     placeholder="Search games..."
                                                     value={searchQuery}
                                                     onChange={(e) => setSearchQuery(e.target.value)}
+                                                    onFocus={() => setIsSearchFocused(true)}
+                                                    onBlur={() => setIsSearchFocused(false)}
                                                     className="bg-zinc-800/80 border border-zinc-700 text-white text-sm rounded-xl focus:ring-indigo-500 focus:border-indigo-500 block w-full sm:w-40 md:w-64 pl-9 pr-4 py-2 placeholder-zinc-500 transition-colors outline-none"
                                                 />
                                             </div>
 
-                                            <FilterDropdown
-                                                label="Filter"
-                                                options={[
-                                                    { value: 'all', label: 'All' },
-                                                    { value: 'developer', label: 'Developed' },
-                                                    { value: 'publisher', label: 'Published' },
-                                                ]}
-                                                value={filter}
-                                                onChange={(v) => setFilter(v as 'all' | 'developer' | 'publisher')}
-                                                showAllOption={false}
-                                                showSelectionAccent={false}
-                                                matchTriggerWidth
-                                            />
+                                            <div
+                                                className={`overflow-hidden transition-all duration-300 ease-in-out lg:max-w-none lg:opacity-100 ${
+                                                    isSearchFocused ? 'max-lg:max-w-0 max-lg:opacity-0' : 'max-lg:max-w-[140px] max-lg:opacity-100'
+                                                }`}
+                                            >
+                                                <FilterDropdown
+                                                    label="Filter"
+                                                    options={[
+                                                        { value: 'all', label: 'All' },
+                                                        { value: 'developer', label: 'Developed' },
+                                                        { value: 'publisher', label: 'Published' },
+                                                    ]}
+                                                    value={filter}
+                                                    onChange={(v) => setFilter(v as 'all' | 'developer' | 'publisher')}
+                                                    showAllOption={false}
+                                                    showSelectionAccent={false}
+                                                    matchTriggerWidth
+                                                />
+                                            </div>
 
-                                            <FilterDropdown
-                                                label={t('sortBy')}
-                                                options={[
-                                                    { value: 'date', label: t('newestFirst') },
-                                                    { value: 'rating', label: t('highestRated') },
-                                                ]}
-                                                value={sortBy}
-                                                onChange={(v) => setSortBy(v as 'date' | 'rating')}
-                                                showAllOption={false}
-                                                showSelectionAccent={false}
-                                                matchTriggerWidth
-                                            />
+                                            <div
+                                                className={`overflow-hidden transition-all duration-300 ease-in-out lg:max-w-none lg:opacity-100 ${
+                                                    isSearchFocused ? 'max-lg:max-w-0 max-lg:opacity-0' : 'max-lg:max-w-[140px] max-lg:opacity-100'
+                                                }`}
+                                            >
+                                                <FilterDropdown
+                                                    label={t('sortBy')}
+                                                    options={[
+                                                        { value: 'date', label: t('newestFirst') },
+                                                        { value: 'rating', label: t('highestRated') },
+                                                    ]}
+                                                    value={sortBy}
+                                                    onChange={(v) => setSortBy(v as 'date' | 'rating')}
+                                                    showAllOption={false}
+                                                    showSelectionAccent={false}
+                                                    matchTriggerWidth
+                                                />
+                                            </div>
                                         </div>
                                     </div>
 
@@ -421,7 +422,7 @@ export default function DeveloperDetailClient() {
                                                         <span className="hidden sm:inline">{t('previous')}</span>
                                                     </button>
 
-                                                    <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar flex-nowrap min-w-0">
+                                                    <div className="flex flex-1 items-center justify-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar flex-nowrap min-w-0">
                                                         {pageNumbers.map((page, idx) => (
                                                             typeof page === 'number' ? (
                                                                 <button

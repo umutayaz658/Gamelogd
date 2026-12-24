@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Bell, MessageSquare, Bookmark, User, Settings, X, Maximize2, Hash, PlusCircle, PenSquare } from 'lucide-react';
+import { Bell, MessageSquare, Bookmark, User, Settings, X, Maximize2, Search, PlusCircle, PenSquare } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
@@ -101,7 +101,7 @@ export default function LeftSidebarContent({ onNavigate }: LeftSidebarContentPro
     };
 
     const menuItems = [
-        { icon: Hash, label: t('explore'), href: '/explore', key: 'explore' },
+        { icon: Search, label: t('explore'), href: '/explore', key: 'explore' },
         // On mobile there's no room for a mini-drawer, so this navigates straight
         // to the full /notifications page instead of opening the in-place panel.
         {
@@ -134,8 +134,12 @@ export default function LeftSidebarContent({ onNavigate }: LeftSidebarContentPro
 
     return (
         <div className="flex flex-col gap-2 h-full">
-            {/* Search Bar Always Visible */}
-            <SidebarSearch />
+            {/* Desktop only now — the mobile drawer lost this in favor of the same
+                SidebarSearch living at the top of the Explore page instead, since that's
+                where the "Explore" link's own icon (now a magnifying glass, matching) now
+                points mobile users who want it. Desktop's sidebar is always on screen
+                regardless of route, so keeping it here still makes sense there. */}
+            {!isMobile && <SidebarSearch />}
 
             {/* Conditional Content */}
             {isNotifMode ? (

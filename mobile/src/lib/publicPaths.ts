@@ -12,9 +12,14 @@
 export const AUTH_ONLY_PATHS = ['/login', '/register', '/verify-email'];
 
 // Top-level static route segments that are NOT the [username] dynamic profile route.
-const RESERVED_TOP_LEVEL_SEGMENTS = ['login', 'register', 'verify-email', 'explore', 'news', 'games', 'bookmarks', 'messages'];
+const RESERVED_TOP_LEVEL_SEGMENTS = ['login', 'register', 'verify-email', 'explore', 'news', 'games', 'bookmarks', 'messages', 'organisations', 'projects', 'developer'];
 
-const PUBLIC_CONTENT_PREFIXES = ['/explore', '/news', '/games'];
+// Faz 6: organisation/project profiles and the IGDB-studio developer page are all
+// public on web (no middleware.ts auth gate on any of them) — same here. EXCEPT their
+// `/dashboard` subroute (member-only management UI reached via the "Manage" button),
+// matching web's own publicPaths.ts exactly — see the `!pathname.endsWith('/dashboard')`
+// check below.
+const PUBLIC_CONTENT_PREFIXES = ['/explore', '/news', '/games', '/organisations', '/projects', '/developer'];
 
 // Shapes under the [username] catch-most segment that are public/indexable this phase.
 // /status/[id] and /review/[id] (post/review detail) are public — matches web's own
@@ -32,7 +37,7 @@ function isPublicContentPath(pathname: string): boolean {
     if (pathname === '/') return true;
 
     if (PUBLIC_CONTENT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
-        return true;
+        return !pathname.endsWith('/dashboard');
     }
 
     const segments = pathname.split('/').filter(Boolean);

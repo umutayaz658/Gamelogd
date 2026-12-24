@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Home, Hash, Newspaper, Bell, MessageSquare, ChevronUp, Sparkles, PenSquare, LogIn } from 'lucide-react';
+import { Home, Search, Newspaper, Bell, MessageSquare, ChevronUp, Sparkles, PenSquare, LogIn } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useAuthGate } from '@/context/AuthGateContext';
 import { useNotifications } from '@/context/NotificationContext';
@@ -105,7 +105,7 @@ export default function MobileTabBar() {
         // nothing left to put in it. News is promoted straight into the main row instead.
         const anonTabs: Tab[] = [
             { key: 'home', href: '/home', icon: Home, label: t('home') },
-            { key: 'explore', href: '/explore', icon: Hash, label: t('explore') },
+            { key: 'explore', href: '/explore', icon: Search, label: t('explore') },
             { key: 'news', href: '/news', icon: Newspaper, label: t('news') },
         ];
         const showPostFab = pathname === '/home' || pathname === '/explore';
@@ -147,7 +147,7 @@ export default function MobileTabBar() {
 
     const leftTabs: Tab[] = [
         { key: 'home', href: '/', icon: Home, label: t('home') },
-        { key: 'explore', href: '/explore', icon: Hash, label: t('explore') },
+        { key: 'explore', href: '/explore', icon: Search, label: t('explore') },
     ];
     const rightTabs: Tab[] = [
         {

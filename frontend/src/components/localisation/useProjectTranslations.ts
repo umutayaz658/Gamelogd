@@ -81,10 +81,6 @@ export function useProjectTranslations(projectId: number | null) {
         api.post(`/community-translations/${c.id}/approve/`).then(() => { refetch(); })
     ), [refetch]);
 
-    const reject = useCallback((c: CommunityTranslation) => (
-        api.post(`/community-translations/${c.id}/reject/`).then(() => { refetch(); })
-    ), [refetch]);
-
     const unapprove = useCallback((c: CommunityTranslation) => (
         api.post(`/community-translations/${c.id}/unapprove/`).then(() => { refetch(); })
     ), [refetch]);
@@ -95,5 +91,5 @@ export function useProjectTranslations(projectId: number | null) {
         })
     ), []);
 
-    return { contributions, loading, refetch, forKeyLang, submit, update, vote, approve, reject, unapprove, remove };
+    return { contributions, loading, refetch, forKeyLang, submit, update, vote, approve, unapprove, remove };
 }

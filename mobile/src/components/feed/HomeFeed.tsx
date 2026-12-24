@@ -6,6 +6,7 @@ import { AlertTriangle, RefreshCw } from 'lucide-react-native';
 import { fetcher } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useBottomInset } from '@/context/BottomInsetContext';
+import { useHideOnScroll } from '@/lib/hooks/useHideOnScroll';
 import { strings } from '@/lib/strings';
 import { FeedItem } from '@/types';
 import PostComposerForm from '@/components/composer/PostComposerForm';
@@ -28,6 +29,7 @@ import FeedSkeleton from './FeedSkeleton';
 export default function HomeFeed() {
   const { user } = useAuth();
   const bottomInset = useBottomInset();
+  const onScroll = useHideOnScroll();
   const [activeTab, setActiveTab] = useState<'for-you' | 'following'>('for-you');
 
   const feedKey = activeTab === 'following' ? '/feed/following/' : '/feed/for-you/';
@@ -111,6 +113,8 @@ export default function HomeFeed() {
       ListEmptyComponent={empty}
       ItemSeparatorComponent={() => <View className="h-4" />}
       contentContainerStyle={{ padding: 16, paddingBottom: bottomInset + 16 }}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
     />
   );
 }

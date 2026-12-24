@@ -8,7 +8,7 @@ import Avatar from '@/components/ui/Avatar';
 import ImageViewerModal from '@/components/ui/ImageViewerModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ReportModal from '@/components/modals/ReportModal';
-import { Post } from '@/types';
+import { AuthorDetails, Post } from '@/types';
 import { formatCount, formatHandle, getAbsoluteDateTime, getImageUrl, getRelativeTime, getTimeRemaining, resolveAuthorDisplay } from '@/lib/utils';
 import { strings } from '@/lib/strings';
 import api from '@/lib/api';
@@ -56,16 +56,26 @@ function getPostMediaItems(p: Pick<Post, 'media' | 'media_file' | 'image' | 'med
   return [];
 }
 
+// Faz 6: organisation/project profile screens now exist, so a devlog's author chip can
+// finally route there too — `author.slug` is the org's slug (string) or the project's id
+// (number) depending on `author.type`, matching each screen's own dynamic segment.
+function getAuthorHref(author: AuthorDetails): string {
+  if (author.type === 'organisation') return `/organisations/${author.slug}`;
+  if (author.type === 'project') return `/projects/${author.slug}`;
+  return `/${author.slug}`;
+}
+
 // Read-only port of frontend/src/components/PostCard.tsx — full visual parity (avatar/
 // author identity incl. project-or-org authorship via resolveAuthorDisplay, media grid,
 // nested quote-post/quote-review embeds, static poll bars, news-attached mini card).
 // Like/reply/repost/bookmark/vote, the overflow menu (delete/not-interested/mute/block/
 // report), and the Share menu (Copy Link + Share Via — Faz 3 decision 7 explicitly
 // excludes Send via DM/Share Card) are all wired (Grup B/E/F). Faz 2 decision 1
-// wired the author avatar+name/handle to navigate (web links
-// organisation/project authors too, but those profile screens don't exist on mobile yet
-// — Faz 6 — so only author.type === 'user' is tappable there). Faz 3 decision 3 now also
-// wires the card body itself to the post's own status page (`post.user.username`, not
+// wired the author avatar+name/handle to navigate; organisation/project authors now also
+// route to their own profile screens via getAuthorHref below (Faz 6 — those screens
+// didn't exist before this, so only author.type === 'user' was tappable until now).
+// Faz 3 decision 3 now also wires the card body itself to the post's own status page
+// (`post.user.username`, not
 // `author.slug` — a devlog post's *display* author can be a project/org, but its status
 // URL is always keyed on the actual posting account). The nested quote-repost embeds
 // (post.repost_details / post.repost_review_details below) stay un-tappable for now —
@@ -353,8 +363,8 @@ export default function PostCardReadOnly({ post, showAbsoluteTimestamp, reposted
             (flex default align-items: stretch), making the empty space below the avatar
             tappable too and swallowing taps meant for the card body underneath it. */}
         <Pressable
-          disabled={!interactive || author.type !== 'user'}
-          onPress={() => router.push(`/${author.slug}` as never)}
+          disabled={!interactive}
+          onPress={() => router.push(getAuthorHref(author) as never)}
           className="self-start"
         >
           <Avatar uri={getImageUrl(author.avatar, author.name)} className="h-10 w-10 rounded-full bg-zinc-800" />
@@ -377,22 +387,25 @@ export default function PostCardReadOnly({ post, showAbsoluteTimestamp, reposted
               numberOfLines={1} Texts actually truncate instead of overflowing the card. */}
           <View className="mb-1 flex-row items-center justify-between gap-2">
             <Pressable
-              disabled={!interactive || author.type !== 'user'}
-              onPress={() => router.push(`/${author.slug}` as never)}
+              disabled={!interactive}
+              onPress={() => router.push(getAuthorHref(author) as never)}
               className="shrink flex-row flex-wrap items-center gap-1.5 self-start"
             >
               <Text numberOfLines={1} className="shrink font-bold text-white">
                 {author.name}
               </Text>
-              {author.type === 'user' ? (
+              {author.type === 'user' && (
                 <Text numberOfLines={1} className="shrink text-sm text-zinc-500">
                   {formatHandle(author.slug.toString().toLowerCase())}
                 </Text>
-              ) : (
-                <View className="rounded border border-zinc-800 bg-zinc-800 px-2 py-0.5">
-                  <Text className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">{author.type}</Text>
-                </View>
               )}
+              {/* No badge for 'organisation'/'project' — confirmed (checked production's
+                  own DB directly, not just inferred from web's UI) there are zero
+                  organisation-authored posts left anywhere; a devlog's only creatable
+                  identity today is "as a project" (the old 3-way "Publish As" picker —
+                  user/organisation/project — is gone, along with its now-unused
+                  publishAs/individual/personalProfileIndividual/organisationColonLabel/
+                  projectColonLabel translation keys, removed from useTranslation.ts too). */}
               <Text className="text-sm text-zinc-700">•</Text>
               <Text className="flex-shrink-0 text-sm text-zinc-500">
                 {showAbsoluteTimestamp ? getAbsoluteDateTime(post.timestamp) : getRelativeTime(post.timestamp)}

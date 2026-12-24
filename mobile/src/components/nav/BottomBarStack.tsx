@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable } from 'react-native';
 import { usePathname } from 'expo-router';
 import { PenSquare } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, {
+  runOnJS,
+  useAnimatedKeyboard,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { useAuth } from '@/context/AuthContext';
 import { useAnonBanner } from '@/context/AnonBannerContext';
@@ -22,10 +29,11 @@ interface BottomBarStackProps {
 
 // Combines AnonBanner + MobileTabBar into one fixed-bottom block and reports their
 // combined rendered height upward (replaces web's BottomBarStack + `--bottom-reserve`
-// CSS var — see BottomInsetContext.tsx for the consuming side). Simpler than web's
-// version: no independent scroll-hide "lift" math is needed here, because Phase 1
-// defers the tab bar's scroll-hide behavior entirely (Faz 1 plan decision 6) — once that
-// ships, this is where the lift synchronization would be added.
+// CSS var — see BottomInsetContext.tsx for the consuming side). That reported height is
+// deliberately NOT affected by MobileTabBar's scroll-hide animation (fabAnimatedStyle's
+// `scrollHiddenBottomBar` below) — mirrors web's own `--bottom-reserve`, which uses the
+// tab bar's stable footprint regardless of its current hidden/visible state so a
+// screen's own bottom padding never jitters mid-scroll.
 //
 // `position: absolute` (added in Faz 4) — this was always meant to mirror web's
 // `position: fixed` bar (the file header comment on (tabs)/_layout.tsx already said so),
@@ -41,7 +49,7 @@ export default function BottomBarStack({ onHeightChange }: BottomBarStackProps) 
   const { dismissed, dismiss } = useAnonBanner();
   const { requireAuth } = useAuthGate();
   const { openPostModal } = usePostModalActions();
-  const { isChatFullscreen } = useNotifications();
+  const { isChatFullscreen, isBottomBarHidden, scrollHiddenBottomBar } = useNotifications();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const [bannerHeight, setBannerHeight] = useState(0);
@@ -60,30 +68,68 @@ export default function BottomBarStack({ onHeightChange }: BottomBarStackProps) 
   // included yet since that screen doesn't exist on mobile until Faz 4.
   const showPostFab = pathname === '/' || pathname === '/explore' || (!!user && pathname === `/${user.username}`);
 
+  // Drives isBottomBarHidden's keyboard-synced hide/show (see below) off the real native
+  // keyboard animation directly on the UI thread — not off the JS-bridge
+  // Keyboard.addListener events the dashboard screens use for their own scroll math,
+  // which on Android in particular can report the keyboard closing a half-second-plus
+  // after it actually has, reading here as a dead gap before this bar reappears.
+  const keyboard = useAnimatedKeyboard();
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useAnimatedReaction(
+    () => keyboard.height.value > 0,
+    (cur, prev) => {
+      if (cur !== prev) runOnJS(setKeyboardOpen)(cur);
+    }
+  );
+  const hiddenForKeyboard = isBottomBarHidden && keyboardOpen;
+
   useEffect(() => {
-    onHeightChange(isChatFullscreen ? 0 : (showBanner ? bannerHeight : 0) + tabBarHeight);
-  }, [isChatFullscreen, showBanner, bannerHeight, tabBarHeight, onHeightChange]);
+    onHeightChange(isChatFullscreen || hiddenForKeyboard ? 0 : (showBanner ? bannerHeight : 0) + tabBarHeight);
+  }, [isChatFullscreen, hiddenForKeyboard, showBanner, bannerHeight, tabBarHeight, onHeightChange]);
+
+  const keyboardHideStyle = useAnimatedStyle(() => {
+    const hidden = isBottomBarHidden && keyboard.height.value > 0;
+    return {
+      opacity: withTiming(hidden ? 0 : 1, { duration: 150 }),
+      transform: [{ translateY: withTiming(hidden ? 32 : 0, { duration: 150 }) }],
+    };
+  });
 
   // `collapsedTabBarHeight` (a plain constant, never the drawer-inclusive `tabBarHeight`
   // state) + `drawerProgress.value` (the live 0..TAB_BAR_HEIGHT animation) — adding both
   // `tabBarHeight` and `drawerProgress.value` would double-count the drawer's
-  // contribution once it settles open.
-  const fabAnimatedStyle = useAnimatedStyle(() => ({
-    bottom: (showBanner ? bannerHeight : 0) + collapsedTabBarHeight + 16 + drawerProgress.value,
-  }));
+  // contribution once it settles open. Follows MobileTabBar's own scroll-hide slide
+  // (mirrors web's FAB settling at `max(env(safe-area-inset-bottom),1rem)` once the bar
+  // is gone, instead of `bottom-20`) by reading the same shared value directly — never
+  // actually non-zero for an anonymous visitor since useHideOnScroll() itself never
+  // animates it for them, same as the bar it tracks never scroll-hides for them either.
+  const fabAnimatedStyle = useAnimatedStyle(() => {
+    const visibleBottom = (showBanner ? bannerHeight : 0) + collapsedTabBarHeight + 16 + drawerProgress.value;
+    const hiddenBottom = Math.max(insets.bottom, 16);
+    return {
+      bottom: visibleBottom + (hiddenBottom - visibleBottom) * scrollHiddenBottomBar.value,
+    };
+  });
 
   // Mirrors web's `tabBarPresent = isMobile && ... && !isChatFullscreen` (BottomBarStack.tsx)
   // — an open conversation thread hides the tab bar/banner/FAB entirely so the composer's
-  // image/GIF/emoji row has room at the bottom, same as web's mobile view.
+  // image/GIF/emoji row has room at the bottom, same as web's mobile view. isBottomBarHidden
+  // is the generic version any other focused screen can set (see its own definition) — it
+  // only fades/slides this out while the keyboard is actually up (keyboardHideStyle above),
+  // not for the screen's whole focused lifetime, so unlike isChatFullscreen it can't just
+  // unmount via an early return here.
   if (isChatFullscreen) return null;
 
   return (
-    <View className="absolute inset-x-0 bottom-0">
+    <Animated.View
+      pointerEvents={hiddenForKeyboard ? 'none' : 'auto'}
+      style={keyboardHideStyle}
+      className="absolute inset-x-0 bottom-0"
+    >
       {showPostFab && (
-        // Web's FAB tracks the tab bar's own scroll-hide animation (settling lower once
-        // the bar slides away) — mobile's tab bar has no scroll-hide yet (Faz 1 decision
-        // 6), so this just sits a fixed gap above however tall the banner+bar currently
-        // are, measured the same way useBottomInset() already is.
+        // Tracks the tab bar's own scroll-hide animation (fabAnimatedStyle above),
+        // settling lower once the bar slides away — mirrors web's FAB exactly (Faz 1
+        // decision 6's deferred scroll-hide now shipped).
         <AnimatedPressable
           onPress={() => {
             if (requireAuth('post')) return;
@@ -99,6 +145,6 @@ export default function BottomBarStack({ onHeightChange }: BottomBarStackProps) 
         <AnonBanner onDismiss={dismiss} onLayout={(e) => setBannerHeight(e.nativeEvent.layout.height)} />
       )}
       <MobileTabBar onLayout={setTabBarHeight} drawerProgress={drawerProgress} />
-    </View>
+    </Animated.View>
   );
 }
