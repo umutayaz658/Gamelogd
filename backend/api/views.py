@@ -3292,6 +3292,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 Q(organisation__members__user=user, organisation__members__role__in=['owner', 'admin'])
             ).distinct()
 
+        personal_only = self.request.query_params.get('personal_only', None)
+        if personal_only == 'true':
+            queryset = queryset.filter(organisation__isnull=True)
+
         return queryset
 
     def perform_create(self, serializer):
@@ -5218,6 +5222,30 @@ class CommunityTranslationViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(author=self.request.user)
+
+    def create(self, request, *args, **kwargs):
+        # CommunityTranslationSerializer.validate() enforces "at most 3 own suggestions
+        # per project+key+language" with a plain COUNT query — on its own that's a
+        # check-then-act race: two near-simultaneous requests from the same user for the
+        # same string can both read count=2 before either commits, letting a 4th+ row
+        # through. A Postgres transaction-scoped advisory lock keyed on exactly that
+        # combo (released automatically at commit/rollback) serializes concurrent
+        # attempts from the SAME author+string without needing a table-wide lock or a
+        # DB constraint that could only express "at most 1", not "at most 3". No-ops
+        # (and leaves the plain count check as the only guard) outside Postgres — the
+        # local SQLite-override case — since advisory locks are a Postgres-only feature.
+        from django.db import connection
+        user = request.user
+        project_id = request.data.get('project')
+        key = request.data.get('key')
+        language = request.data.get('language')
+        if user.is_authenticated and project_id and key and language and connection.vendor == 'postgresql':
+            lock_key = f"community_translation:{project_id}:{key}:{language}:{user.id}"
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    cursor.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', [lock_key])
+                return super().create(request, *args, **kwargs)
+        return super().create(request, *args, **kwargs)
 
     def destroy(self, request, *args, **kwargs):
         # Deliberately bypasses self.get_object()'s automatic IsOwnerOrReadOnly check (which

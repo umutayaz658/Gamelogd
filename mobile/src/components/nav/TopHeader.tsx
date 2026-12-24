@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { LogIn, Search, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { useAuth } from '@/context/AuthContext';
+import { useNotifications } from '@/context/NotificationContext';
 import { useGlobalSearch } from '@/lib/hooks/useGlobalSearch';
 import { addRecentSearch, getRecentSearches } from '@/lib/recentSearches';
 import { getImageUrl, getMediaUrl } from '@/lib/utils';
@@ -26,6 +27,7 @@ import AccountDrawer from './AccountDrawer';
 // animation as cheap as this).
 export default function TopHeader() {
   const { user } = useAuth();
+  const { requestCollapseDrawer } = useNotifications();
   const insets = useSafeAreaInsets();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -43,6 +45,10 @@ export default function TopHeader() {
   }, []);
 
   const openSearch = () => {
+    // Mirrors web's own "close the drawer on any tap outside the nav bar" — opening this
+    // overlay is exactly that kind of tap (see MobileTabBar.tsx's own comment for the
+    // other half of this mechanism).
+    requestCollapseDrawer();
     setIsSearchOpen(true);
     progress.value = withTiming(1, { duration: 300 });
   };
@@ -53,20 +59,18 @@ export default function TopHeader() {
     });
     setQuery('');
     setShowResults(false);
+    Keyboard.dismiss();
   };
 
   const handleSelect = async (item: GlobalSearchResult) => {
-    if (item.result_type === 'company') {
-      // Mobile has no developer/studio screen yet (Faz 6) — rendered faithfully (same
-      // row, logo, "Company" label) but not tappable yet, same "render now, wire later"
-      // treatment as the Message button / Steam-connect link in earlier phases. Not
-      // saved to recent searches either, since a saved-but-dead link is worse than none.
-      return;
-    }
     const updated = await addRecentSearch(item);
     setRecent(updated);
     closeSearch();
-    router.push(`/games/${item.id}` as never);
+    if (item.result_type === 'company') {
+      router.push(`/developer/${encodeURIComponent(item.name)}` as never);
+    } else {
+      router.push(`/games/${item.id}` as never);
+    }
   };
 
   const defaultRowStyle = useAnimatedStyle(() => ({ opacity: 1 - progress.value }));
@@ -133,7 +137,9 @@ export default function TopHeader() {
               )}
             </View>
 
-            <Text className="text-lg font-bold text-white">Gamelogd</Text>
+            <Pressable onPress={() => router.navigate('/' as never)}>
+              <Text className="text-lg font-bold text-white">Gamelogd</Text>
+            </Pressable>
 
             <Pressable onPress={openSearch} className="h-9 w-9 items-center justify-center">
               <Search size={20} color="#ffffff" />

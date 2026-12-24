@@ -11,6 +11,14 @@ interface ConfirmModalProps {
     confirmText?: string;
     cancelText?: string;
     isDanger?: boolean;
+    /** Optional 3rd action rendered between Cancel and Confirm (e.g. "Discard & Leave"
+     * alongside Cancel="Stay" and Confirm="Save & Leave") — only the unsaved-changes
+     * dashboard dialogs use this today. Omit for the normal 2-button case. */
+    tertiaryText?: string;
+    onTertiary?: () => void;
+    /** Hides the Cancel button entirely — for the unsaved-changes dialog, where the header's
+     * X (onClose) already covers "stay", making a separate Cancel button redundant. */
+    hideCancelButton?: boolean;
 }
 
 export default function ConfirmModal({
@@ -21,7 +29,10 @@ export default function ConfirmModal({
     message,
     confirmText = 'Confirm',
     cancelText = 'Cancel',
-    isDanger = false
+    isDanger = false,
+    tertiaryText,
+    onTertiary,
+    hideCancelButton = false,
 }: ConfirmModalProps) {
     if (!isOpen) return null;
 
@@ -46,12 +57,25 @@ export default function ConfirmModal({
 
                 {/* Footer Buttons */}
                 <div className="p-5 border-t border-zinc-800 bg-zinc-950/40 flex justify-end gap-3.5">
-                    <button
-                        onClick={onClose}
-                        className="px-5 py-2 rounded-xl border border-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-850 font-bold transition-all text-xs cursor-pointer"
-                    >
-                        {cancelText}
-                    </button>
+                    {!hideCancelButton && (
+                        <button
+                            onClick={onClose}
+                            className="px-5 py-2 rounded-xl border border-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-850 font-bold transition-all text-xs cursor-pointer"
+                        >
+                            {cancelText}
+                        </button>
+                    )}
+                    {onTertiary && tertiaryText && (
+                        <button
+                            onClick={() => {
+                                onTertiary();
+                                onClose();
+                            }}
+                            className="px-5 py-2 rounded-xl border border-red-900/40 text-red-400 hover:text-red-300 hover:bg-red-950/30 font-bold transition-all text-xs cursor-pointer"
+                        >
+                            {tertiaryText}
+                        </button>
+                    )}
                     <button
                         onClick={() => {
                             onConfirm();

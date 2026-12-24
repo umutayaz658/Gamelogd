@@ -5,6 +5,7 @@ import useSWR from 'swr';
 
 import api from '@/lib/api';
 import { useBottomInset } from '@/context/BottomInsetContext';
+import { useHideOnScroll } from '@/lib/hooks/useHideOnScroll';
 import { strings } from '@/lib/strings';
 import { FeedItem, News, Post, Review } from '@/types';
 import FeedItemCard, { getFeedItemKey } from '@/components/feed/Feed';
@@ -36,6 +37,7 @@ const bookmarksFetcher = (url: string) =>
 // (matches web's `hideComposer`), no pagination (the backend endpoint has none either).
 export default function BookmarksScreen() {
   const bottomInset = useBottomInset();
+  const onScroll = useHideOnScroll();
   const { data, error, isLoading, mutate } = useSWR<FeedItem[]>('/bookmarks/', bookmarksFetcher);
   const items = data ?? [];
 
@@ -80,6 +82,8 @@ export default function BookmarksScreen() {
       ItemSeparatorComponent={() => <View className="h-4" />}
       contentContainerStyle={{ padding: 16, paddingBottom: bottomInset + 16 }}
       className="bg-zinc-950"
+      onScroll={onScroll}
+      scrollEventThrottle={16}
     />
   );
 }

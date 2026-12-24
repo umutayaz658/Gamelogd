@@ -1581,18 +1581,40 @@ class CommunityTranslationSerializer(serializers.ModelSerializer):
             request = self.context.get('request')
             user = request.user if request else None
             if user and user.is_authenticated:
-                duplicate = CommunityTranslation.objects.filter(
+                MAX_OWN_SUGGESTIONS = 3
+                existing_count = CommunityTranslation.objects.filter(
                     project=project, key=key, language=language, author=user,
-                ).exclude(status='rejected').exists()
-                if duplicate:
+                ).exclude(status='rejected').count()
+                if existing_count >= MAX_OWN_SUGGESTIONS:
                     raise serializers.ValidationError(
-                        "You've already suggested a translation for this string — edit your existing suggestion instead."
+                        f"You can suggest at most {MAX_OWN_SUGGESTIONS} translations for this string — edit or delete one of your existing suggestions instead."
                     )
 
         # Payload-shape validation runs on BOTH create and update — round 1's version of this
         # method only ran on create, which meant a PATCH could smuggle plural_forms onto a flat
         # key (or clear plural_forms off a plural one) with no check at all.
         self._validate_payload_shape(attrs, entry, get_locale(language))
+
+        # One suggested wording per key+language, across ALL authors — not just the
+        # per-author duplicate check above. Runs on both create and update (an edit that makes
+        # a suggestion's text match someone else's existing one is blocked the same way a fresh
+        # duplicate submission would be). Comparison is case/whitespace-insensitive so "Oyna"
+        # and " oyna " count as the same suggestion; plural entries compare the whole
+        # (trimmed-per-category) plural_forms dict rather than just the derived `text`, since
+        # two plural suggestions can share a representative `text` while differing elsewhere.
+        is_plural = bool(entry.get('isPlural')) if entry else False
+        existing = CommunityTranslation.objects.filter(project=project, key=key, language=language).exclude(status='rejected')
+        if self.instance is not None:
+            existing = existing.exclude(pk=self.instance.pk)
+        if is_plural:
+            candidate_plural = {k: v.strip() for k, v in (attrs.get('plural_forms') or {}).items()}
+            is_duplicate = any({k: v.strip() for k, v in (c.plural_forms or {}).items()} == candidate_plural for c in existing)
+        else:
+            candidate_text = (attrs.get('text') or '').strip().lower()
+            is_duplicate = any((c.text or '').strip().lower() == candidate_text for c in existing)
+        if is_duplicate:
+            raise serializers.ValidationError("This exact translation has already been suggested — vote for it instead.")
+
         return attrs
 
     def _validate_payload_shape(self, attrs, entry, locale):

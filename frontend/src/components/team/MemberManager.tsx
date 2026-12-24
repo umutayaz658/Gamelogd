@@ -235,17 +235,17 @@ export default function MemberManager({
 
     return (
         <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-                <div className="relative flex-1 max-w-xs">
+            <div className="flex items-center justify-between gap-2 md:gap-3">
+                <div className="relative flex-1 md:max-w-xs">
                     <Search className="w-4 h-4 text-zinc-600 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search members..."
                         className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-9 pr-3 py-2 text-white text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 transition-all" />
                 </div>
                 {((showInviteButton && canInvite) || (roleManagementScopeId && canManageRoles)) && (
-                    <div className="flex items-center gap-2 flex-shrink-0">
+                    <div className="flex items-center gap-1.5 md:gap-2 flex-shrink-0">
                         {roleManagementScopeId && canManageRoles && (
                             <button onClick={() => setShowRolesModal(true)}
-                                className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 px-3 py-2 rounded-xl text-sm font-semibold transition-all">
+                                className="flex items-center gap-1 md:gap-1.5 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 px-2 md:px-3 py-2 rounded-xl text-sm font-semibold transition-all">
                                 <Settings2 className="w-4 h-4" /> {t('manageRoles')}
                             </button>
                         )}

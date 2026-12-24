@@ -142,14 +142,18 @@ export default function NewsDetailClient() {
                     {/* Main Content */}
                     <div className="col-span-12 lg:col-span-9 max-w-3xl mx-auto w-full space-y-6">
 
-                        {/* Back Button */}
-                        <button
-                            onClick={() => router.back()}
-                            className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors -mt-2"
-                        >
-                            <ArrowLeft className="h-5 w-5" />
-                            <span className="text-sm font-medium">{t('back')}</span>
-                        </button>
+                        {/* Back Button — matches mobile app's treatment: an icon-only circular
+                            touch target next to a separate bold page-title-style label, rather
+                            than a single small ghost text+icon link. */}
+                        <div className="flex items-center gap-3 -mt-2">
+                            <button
+                                onClick={() => router.back()}
+                                className="p-2 rounded-full text-zinc-300 hover:bg-zinc-900 transition-colors"
+                            >
+                                <ArrowLeft className="h-5 w-5" />
+                            </button>
+                            <span className="text-xl font-bold text-white">{t('back')}</span>
+                        </div>
 
                         {/* Hero Image */}
                         <div className="relative aspect-video rounded-2xl overflow-hidden shadow-2xl border border-zinc-800">
@@ -169,27 +173,29 @@ export default function NewsDetailClient() {
                         <div className="space-y-4">
                             <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold leading-tight">{news.title}</h1>
 
-                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-zinc-800 pb-6">
-                                <div className="flex items-center gap-3">
+                            <div className="flex items-center justify-between gap-4 border-b border-zinc-800 pb-6">
+                                <div className="flex min-w-0 flex-1 items-center gap-3">
                                     {news.source_icon && (
-                                        <img src={news.source_icon} alt={news.source_name} className="w-10 h-10 rounded-full border border-zinc-700 bg-zinc-800 p-1" />
+                                        <img src={news.source_icon} alt={news.source_name} className="w-10 h-10 rounded-full border border-zinc-700 bg-zinc-800 p-1 shrink-0" />
                                     )}
-                                    <div>
-                                        <p className="font-bold text-zinc-200">{news.source_name}</p>
+                                    <div className="min-w-0">
+                                        <p className="font-bold text-zinc-200 truncate">{news.source_name}</p>
                                         <div className="flex items-center gap-2 text-xs text-zinc-500">
-                                            <Calendar className="h-3 w-3" />
-                                            {new Date(news.pub_date).toLocaleDateString(undefined, {
-                                                year: 'numeric', month: 'long', day: 'numeric'
-                                            })}
+                                            <Calendar className="h-3 w-3 shrink-0" />
+                                            <span className="truncate">
+                                                {new Date(news.pub_date).toLocaleDateString(undefined, {
+                                                    year: 'numeric', month: 'long', day: 'numeric'
+                                                })}
+                                            </span>
                                         </div>
                                     </div>
                                 </div>
-                                <div className="flex gap-2">
+                                <div className="flex shrink-0 gap-2">
                                     <a
                                         href={news.link}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="w-full sm:w-auto bg-zinc-100 text-zinc-900 hover:bg-white px-4 py-2 rounded-full font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+                                        className="bg-zinc-100 text-zinc-900 hover:bg-white px-4 py-2 rounded-full font-bold text-sm flex items-center justify-center gap-2 transition-colors"
                                     >
                                         {t('readFullArticle')} <ExternalLink className="h-4 w-4" />
                                     </a>

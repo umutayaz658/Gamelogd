@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { Search, X, Users, Shield, Building2, ChevronLeft, ChevronRight, Info } from 'lucide-react';
+import { Search, X, Users, ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import api from '@/lib/api';
 import { cn, getImageUrl, formatHandle } from '@/lib/utils';
 import { useTranslation } from '@/lib/useTranslation';
@@ -19,8 +20,11 @@ const CHART_COLORS = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#0
 const OTHER_COLOR = '#898781';
 
 function badgeFor(role: ContributorSummary['role_badge']) {
-    if (role === 'team') return { label: 'Team', icon: Shield, className: 'text-blue-400 bg-blue-500/10 border-blue-500/20' };
-    if (role === 'org') return { label: 'Org', icon: Building2, className: 'text-violet-400 bg-violet-500/10 border-violet-500/20' };
+    // Both icons dropped per explicit user feedback — the label text alone is enough, and the
+    // icons were visually noisy next to the avatar/name. "Org" spelled out as "Organisation"
+    // too, same request.
+    if (role === 'team') return { label: 'Team', className: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' };
+    if (role === 'org') return { label: 'Organisation', className: 'text-blue-400 bg-blue-500/10 border-blue-500/20' };
     return null;
 }
 
@@ -52,7 +56,13 @@ function ContributorDetailModal({ contributor, localeName, onClose }: {
         { cumulative: 0, list: [] },
     ).list;
 
-    return (
+    // Portaled to document.body — this component renders inside the project page's "Content
+    // Area" wrapper, which carries `animate-in`/`slide-in-from-*` Tailwind classes. Per CSS
+    // spec, a non-`none` `transform` (even tailwindcss-animate's identity one) creates a new
+    // containing block for `position: fixed` descendants, trapping an un-portaled fixed modal
+    // inside that wrapper's box instead of the true viewport (same root cause as InviteModal.tsx/
+    // ConfirmDeleteModal.tsx/FeedbackPanel's submit modal — see their own comments).
+    return createPortal(
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60" onClick={onClose}>
             <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-5" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between">
@@ -97,7 +107,8 @@ function ContributorDetailModal({ contributor, localeName, onClose }: {
                     </div>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 }
 
@@ -203,7 +214,7 @@ export default function ContributorsPanel({ projectId }: { projectId: number | n
                                     </Link>
                                     {badge && (
                                         <span className={cn('flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider border rounded-full px-1.5 py-0.5 flex-shrink-0', badge.className)}>
-                                            <badge.icon className="w-2.5 h-2.5" /> {badge.label}
+                                            {badge.label}
                                         </span>
                                     )}
                                 </div>

@@ -5,6 +5,7 @@ import { ArrowLeft } from 'lucide-react-native';
 
 import api, { unwrapList } from '@/lib/api';
 import { useBottomInset } from '@/context/BottomInsetContext';
+import { useHideOnScroll } from '@/lib/hooks/useHideOnScroll';
 import { strings } from '@/lib/strings';
 import { Post } from '@/types';
 import PostCardReadOnly from './PostCardReadOnly';
@@ -20,6 +21,7 @@ interface QuotesScreenProps {
 
 export default function QuotesScreen({ targetType, targetId }: QuotesScreenProps) {
   const bottomInset = useBottomInset();
+  const onScroll = useHideOnScroll();
   const paramKey = targetType === 'post' ? 'quotes_of' : 'quotes_of_review';
 
   const [quotes, setQuotes] = useState<Post[]>([]);
@@ -119,6 +121,8 @@ export default function QuotesScreen({ targetType, targetId }: QuotesScreenProps
           }
           ItemSeparatorComponent={() => <View className="h-4" />}
           contentContainerStyle={{ padding: 16, paddingBottom: bottomInset + 16 }}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
         />
       )}
     </View>

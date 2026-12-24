@@ -201,22 +201,243 @@ export interface News {
 
 export type FeedItem = Post | Review | News;
 
-// Minimal shapes — only what a search-result row or notification row needs to render
-// and link out to (id/name/logo/slug/status). The full profile shapes (members, links,
-// followers, tech stack, ...) arrive with Faz 6's read-only org/project profile screens;
-// porting them now would just be dead, unused fields.
+// Faz 6 — full field lists, mirroring frontend/src/types/index.ts's own Organisation
+// (:489-506)/Project (:80-105)/OrganisationMember (:508-516)/ProjectMember (:263-271)
+// exactly. These started as Faz 4 search-result-row stubs (id/name/logo/slug/status
+// only); expanded here now that the org/project profile screens need the rest.
 export interface Organisation {
     id: number;
     name: string;
     slug: string;
+    description: string;
     logo: string | null;
+    banner: string | null;
+    website?: string;
+    twitter?: string;
+    youtube?: string;
+    extra_links?: { label: string; url: string }[];
+    is_verified?: boolean;
+    members?: OrganisationMember[];
+    followers_count?: number;
+    is_following?: boolean;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface OrganisationMember {
+    id: number;
+    organisation: number;
+    user: User;
+    role: 'owner' | 'admin' | 'member';
+    custom_role: number | null;
+    custom_role_details: { id: number; name: string; is_system: boolean } | null;
+    joined_at: string;
+}
+
+export interface OrganisationInvitation {
+    id: number;
+    organisation: number;
+    organisation_details: { id: number; name: string; slug: string; logo: string | null };
+    user: User;
+    role: 'owner' | 'admin' | 'member';
+    custom_role: number | null;
 }
 
 export interface Project {
     id: number;
+    owner: User;
+    organisation?: number | null;
+    organisation_details?: { id: number; name: string; slug: string; logo: string | null; is_verified?: boolean } | null;
     title: string;
+    description: string;
+    cover_image: string | null;
     logo: string | null;
+    tech_stack: string[];
     status: 'in_dev' | 'alpha' | 'beta' | 'released';
+    website?: string;
+    twitter?: string;
+    youtube?: string;
+    extra_links?: { label: string; url: string }[];
+    members?: ProjectMember[];
+    followers_count?: number;
+    is_following?: boolean;
+    created_at: string;
+}
+
+export interface ProjectMember {
+    id: number;
+    user: User;
+    role: 'participant' | 'editor' | 'admin';
+    custom_role: number | null;
+    custom_role_details: { id: number; name: string; is_system: boolean } | null;
+    status: 'pending' | 'active';
+    created_at: string;
+}
+
+export interface Role {
+    id: number;
+    organisation: number;
+    project: number | null;
+    name: string;
+    description: string;
+    permissions: string[];
+    is_system: boolean;
+    is_default_for: string;
+}
+
+export interface PermissionTier {
+    label: string;
+    description: string;
+    keys: string[];
+}
+
+export interface PermissionHierarchy {
+    [category: string]: PermissionTier[];
+}
+
+export interface PermissionCatalog {
+    [category: string]: [string, string][];
+}
+
+export type FeedbackType = 'bug' | 'suggestion' | 'crash' | 'ui_ux' | 'performance' | 'other';
+// Deliberately identical to web's own FeedbackPriority — a feedback item's priority
+// carries over 1:1 if a team member ever converts it to a Kanban task on web (mobile
+// doesn't expose that action itself, see Faz 6 plan decision on `allowConvertToTask`).
+export type FeedbackPriority = 'low' | 'medium' | 'high' | 'urgent';
+export type FeedbackStatus = 'open' | 'in_progress' | 'resolved';
+
+export interface PlaytestFeedback {
+    id: number;
+    project: number;
+    author: User | null;
+    title: string;
+    type: FeedbackType;
+    priority: FeedbackPriority;
+    build_version: string;
+    description: string;
+    status: FeedbackStatus;
+    is_pinned: boolean;
+    converted_task_id: string;
+    likes_count: number;
+    is_liked: boolean;
+    submitted_at: string;
+    created_at: string;
+}
+
+export type CommunityTranslationStatus = 'pending' | 'approved' | 'rejected';
+export type CldrCategory = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other';
+
+export interface CommunityTranslation {
+    id: number;
+    project: number;
+    key: string;
+    namespace: string;
+    language: string;
+    author: User | null;
+    text: string;
+    plural_forms: Partial<Record<CldrCategory, string>> | null;
+    status: CommunityTranslationStatus;
+    approved_by: User | null;
+    approved_at: string | null;
+    votes_count: number;
+    is_voted: boolean;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface TranslationKeyCatalogEntry {
+    key: string;
+    namespace: string;
+    base_text: string;
+    is_plural: boolean;
+    base_plural: Partial<Record<CldrCategory, string>> | null;
+}
+
+export interface LocaleSummary {
+    code: string;
+    name: string;
+    native_name: string;
+    plural_categories: CldrCategory[];
+}
+
+export interface GlossaryTermSummary {
+    id: string;
+    term: string;
+    translations: Record<string, string>;
+}
+
+export interface TranslationKeyCatalog {
+    project: number;
+    languages: LocaleSummary[];
+    source_language: LocaleSummary;
+    has_key_catalog: boolean;
+    keys: TranslationKeyCatalogEntry[];
+    glossary: GlossaryTermSummary[];
+}
+
+export interface ContributorUserSummary {
+    id: number;
+    username: string;
+    real_name: string;
+    avatar: string | null;
+}
+
+export interface ContributorSummary {
+    user: ContributorUserSummary;
+    role_badge: 'team' | 'org' | 'community';
+    total_characters: number;
+    by_language: Record<string, number>;
+}
+
+export interface ContributorListResponse {
+    count: number;
+    next: string | null;
+    previous: string | null;
+    results: ContributorSummary[];
+}
+
+export interface CompanyInfo {
+    name: string;
+    description: string;
+    logo_url: string | null;
+    country: number | null;
+    start_date: string | null;
+    websites: { url: string; category: number }[];
+    igdb_url: string;
+    resolved_from: string | null;
+}
+
+export interface CompanyGame {
+    igdb_id: number;
+    name: string;
+    cover_url: string | null;
+    release_date: string | null;
+    rating: number | null;
+    is_developer: boolean;
+    is_publisher: boolean;
+    local_id: number | null;
+}
+
+// Mirrors the inline interfaces in frontend/src/app/news/NewsListClient.tsx and
+// news/[id]/NewsDetailClient.tsx — web never promoted these to src/types/index.ts
+// either, so there's no single canonical source to diff against; field lists confirmed
+// directly from both client components.
+export interface NewsItem {
+    id: number;
+    title: string;
+    link: string;
+    image_url: string | null;
+    description: string;
+    pub_date: string;
+    category: string;
+    source_name: string;
+    source_icon: string | null;
+}
+
+export interface NewsDetail extends NewsItem {
+    is_liked: boolean;
+    like_count: number;
+    comment_count: number;
 }
 
 export interface Notification {

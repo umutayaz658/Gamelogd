@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import useSWR from 'swr';
@@ -6,6 +6,7 @@ import { ArrowLeft, RefreshCw } from 'lucide-react-native';
 
 import { fetcher, unwrapList } from '@/lib/api';
 import { useBottomInset } from '@/context/BottomInsetContext';
+import { useHideOnScroll } from '@/lib/hooks/useHideOnScroll';
 import { strings } from '@/lib/strings';
 import { Post, Review } from '@/types';
 import PostCardReadOnly from '@/components/feed/PostCardReadOnly';
@@ -20,6 +21,7 @@ import PostComposerForm from '@/components/composer/PostComposerForm';
 export default function ReviewDetailScreen() {
   const { id } = useLocalSearchParams<{ username: string; id: string }>();
   const bottomInset = useBottomInset();
+  const onScroll = useHideOnScroll();
 
   const { data: review, error, isLoading, mutate } = useSWR<Review>(id ? `/reviews/${id}/` : null, fetcher);
 
@@ -30,6 +32,8 @@ export default function ReviewDetailScreen() {
     mutate: mutateReplies,
   } = useSWR<Post[] | { results: Post[] }>(repliesKey, fetcher);
   const replies = unwrapList<Post>(repliesData);
+
+  const renderReply = useCallback(({ item }: { item: Post }) => <PostCardReadOnly post={item} />, []);
 
   const header = useMemo(() => {
     if (!review) return undefined;
@@ -93,7 +97,7 @@ export default function ReviewDetailScreen() {
       <FlatList
         data={replies}
         keyExtractor={(reply) => String(reply.id)}
-        renderItem={({ item }) => <PostCardReadOnly post={item} />}
+        renderItem={renderReply}
         ListHeaderComponent={header}
         ListEmptyComponent={
           repliesLoading ? undefined : (
@@ -104,6 +108,8 @@ export default function ReviewDetailScreen() {
         }
         ItemSeparatorComponent={() => <View className="h-4" />}
         contentContainerStyle={{ padding: 16, paddingBottom: bottomInset + 16 }}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
       />
     </View>
   );

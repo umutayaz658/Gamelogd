@@ -98,7 +98,10 @@ export default function SidebarSearch() {
     const isQueryShort = cleanQuery.length < 3;
 
     return (
-        <div className="relative mb-6" ref={searchRef}>
+        // mb-4 by default (mobile view, now at the top of ExploreClient — matches mobile
+        // app's EntitySearch.tsx there exactly), lg:mb-6 keeps desktop's own sidebar
+        // spacing unchanged.
+        <div className="relative mb-4 lg:mb-6" ref={searchRef}>
             <div className="relative">
                 <input
                     type="text"

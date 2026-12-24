@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { UserPlus } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -83,9 +83,9 @@ export default function InviteMemberButton({
         <>
             <button
                 onClick={() => setShowInviteModal(true)}
-                className={className ?? 'flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl font-bold text-sm transition-all shadow-lg shadow-blue-900/20'}
+                className={className ?? 'flex items-center gap-1 md:gap-1.5 bg-blue-600 hover:bg-blue-500 text-white px-2 md:px-3 py-2 rounded-xl font-semibold text-sm transition-all'}
             >
-                <Plus className="w-4 h-4" /> {t('inviteMember')}
+                <UserPlus className="w-4 h-4" /> {t('invite')}
             </button>
             {showInviteModal && (
                 <InviteModal

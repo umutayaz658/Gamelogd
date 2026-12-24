@@ -1,5 +1,5 @@
 import { ReactNode, useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { FlatList, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from 'react-native';
 import useSWR from 'swr';
 
 import { fetcher, unwrapList } from '@/lib/api';
@@ -26,6 +26,7 @@ interface ProfileTabsProps {
   username: string;
   header: ReactNode;
   bottomInset: number;
+  onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }
 
 // Port of ProfileClient.tsx's tab strip + per-tab filtering of its own `userPosts`
@@ -40,7 +41,7 @@ interface ProfileTabsProps {
 // the live global feed context for instant feedback on a just-posted reply; mobile has
 // no such shared feed context, so this only ever shows the fetched replies — same data
 // once a refresh happens, just not live-updating the instant a reply is posted elsewhere.
-export default function ProfileTabs({ username, header, bottomInset }: ProfileTabsProps) {
+export default function ProfileTabs({ username, header, bottomInset, onScroll }: ProfileTabsProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('activity');
 
   const { data: postsData, isLoading: postsLoading } = useSWR(`/posts/?username=${username}`, fetcher);
@@ -148,6 +149,8 @@ export default function ProfileTabs({ username, header, bottomInset }: ProfileTa
       }
       ItemSeparatorComponent={() => <View className="h-4" />}
       contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
     />
   );
 }

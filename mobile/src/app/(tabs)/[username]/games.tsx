@@ -10,6 +10,7 @@ import api, { fetcher, unwrapList } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useBottomInset } from '@/context/BottomInsetContext';
 import { useToast } from '@/context/ToastContext';
+import { useHideOnScroll } from '@/lib/hooks/useHideOnScroll';
 import { getImageUrl } from '@/lib/utils';
 import { strings } from '@/lib/strings';
 import { LibraryEntry } from '@/types';
@@ -162,6 +163,7 @@ export default function GameLibraryScreen() {
   const { user: viewer } = useAuth();
   const toast = useToast();
   const bottomInset = useBottomInset();
+  const onScroll = useHideOnScroll();
   const isOwnProfile = viewer?.username?.toLowerCase() === username?.toLowerCase();
 
   const [filterStatus, setFilterStatus] = useState('all');
@@ -334,6 +336,8 @@ export default function GameLibraryScreen() {
         ItemSeparatorComponent={() => <View className="h-3" />}
         contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
         renderItem={renderItem}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
       />
 
       <SelectPickerModal

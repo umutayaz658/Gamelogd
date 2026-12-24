@@ -16,6 +16,7 @@ import {
 import Link from 'next/link';
 import InviteMemberButton from '@/components/team/InviteMemberButton';
 import ExtraLinksEditor, { ExtraLink } from '@/components/ui/ExtraLinksEditor';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 import { useToast } from '@/context/ToastContext';
 
 export default function OrganisationDashboardPage() {
@@ -29,12 +30,35 @@ export default function OrganisationDashboardPage() {
     // Workspace Settings' "Edit identity & members" link — both push a real history
     // entry, so router.back() naturally returns to whichever one the user came from.
     // The direct-load/refresh case (no prior entry in this tab) falls back to the profile.
-    const handleBack = () => {
+    const doBack = () => {
         if (typeof window !== 'undefined' && window.history.length > 1) {
             router.back();
         } else {
             router.push(`/organisations/${slug}`);
         }
+    };
+
+    const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+    // Snapshot of the form fields as last loaded/saved from the server — compared against
+    // live state to decide whether leaving needs a save-or-discard prompt.
+    const initialSnapshotRef = useRef<string>('');
+
+    const isDirty = () => {
+        const current = JSON.stringify({ name, description, website, twitter, youtube, extraLinks });
+        return current !== initialSnapshotRef.current || !!logo || !!banner;
+    };
+
+    const handleBack = () => {
+        if (isDirty()) {
+            setShowUnsavedModal(true);
+            return;
+        }
+        doBack();
+    };
+
+    const handleSaveAndLeave = async () => {
+        const ok = await saveSettings();
+        if (ok) doBack();
     };
 
     const [organisation, setOrganisation] = useState<Organisation | null>(null);
@@ -82,6 +106,14 @@ export default function OrganisationDashboardPage() {
             setTwitter(orgData.twitter || '');
             setYoutube(orgData.youtube || '');
             setExtraLinks(orgData.extra_links ?? []);
+            initialSnapshotRef.current = JSON.stringify({
+                name: orgData.name,
+                description: orgData.description || '',
+                website: orgData.website || '',
+                twitter: orgData.twitter || '',
+                youtube: orgData.youtube || '',
+                extraLinks: orgData.extra_links ?? [],
+            });
 
             if (orgData.logo) setLogoPreview(getImageUrl(orgData.logo));
             if (orgData.banner) setBannerPreview(getImageUrl(orgData.banner));
@@ -102,9 +134,8 @@ export default function OrganisationDashboardPage() {
     }, [slug, currentUser]);
 
     // Handle updates
-    const handleGeneralSave = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!organisation) return;
+    const saveSettings = async (): Promise<boolean> => {
+        if (!organisation) return false;
 
         setSaveLoading(true);
         setError(null);
@@ -128,12 +159,22 @@ export default function OrganisationDashboardPage() {
 
             setOrganisation(res.data);
             setSuccessMessage("Organisation settings updated successfully!");
+            setLogo(null);
+            setBanner(null);
+            initialSnapshotRef.current = JSON.stringify({ name, description, website, twitter, youtube, extraLinks });
+            return true;
         } catch (err: any) {
             console.error("Failed to update general settings:", err);
             setError(err.response?.data?.detail || "Failed to save settings. Please verify details.");
+            return false;
         } finally {
             setSaveLoading(false);
         }
+    };
+
+    const handleGeneralSave = async (e: React.FormEvent) => {
+        e.preventDefault();
+        await saveSettings();
     };
 
     // Cancel invite
@@ -392,11 +433,11 @@ export default function OrganisationDashboardPage() {
                                         <ExtraLinksEditor value={extraLinks} onChange={setExtraLinks} />
                                     </div>
 
-                                    <div className="flex justify-end pt-4 border-t border-zinc-800/40">
-                                        <button 
+                                    <div className="flex md:justify-end pt-4 border-t border-zinc-800/40">
+                                        <button
                                             type="submit"
                                             disabled={saveLoading || !name}
-                                            className="bg-blue-600 hover:bg-blue-500 disabled:bg-zinc-800 text-white px-6 py-2.5 rounded-xl font-bold transition-all shadow-lg shadow-blue-600/10 text-sm flex items-center gap-2"
+                                            className="w-full md:w-auto justify-center bg-blue-600 hover:bg-blue-500 disabled:bg-zinc-800 text-white px-6 py-2.5 rounded-xl font-bold transition-all shadow-lg shadow-blue-600/10 text-sm flex items-center gap-2"
                                         >
                                             {saveLoading ? (
                                                 <>
@@ -477,6 +518,18 @@ export default function OrganisationDashboardPage() {
                     </div>
                 </div>
             </main>
+
+            <ConfirmModal
+                isOpen={showUnsavedModal}
+                onClose={() => setShowUnsavedModal(false)}
+                onConfirm={handleSaveAndLeave}
+                title={t('unsavedChangesTitle')}
+                message={t('unsavedChangesMessage')}
+                confirmText={t('saveAndLeave')}
+                tertiaryText={t('discardAndLeave')}
+                onTertiary={doBack}
+                hideCancelButton
+            />
         </div>
     );
 }

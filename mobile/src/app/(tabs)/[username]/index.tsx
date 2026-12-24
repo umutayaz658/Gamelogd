@@ -6,6 +6,7 @@ import useSWR from 'swr';
 import { fetcher } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useBottomInset } from '@/context/BottomInsetContext';
+import { useHideOnScroll } from '@/lib/hooks/useHideOnScroll';
 import { strings } from '@/lib/strings';
 import { User } from '@/types';
 import ProfileHeader from '@/components/profile/ProfileHeader';
@@ -28,6 +29,7 @@ export default function ProfileScreen() {
   const { username } = useLocalSearchParams<{ username: string }>();
   const { user: viewer } = useAuth();
   const bottomInset = useBottomInset();
+  const onScroll = useHideOnScroll();
   const { data: profileUser, error, isLoading, mutate } = useSWR<User>(
     username ? `/users/${username}/` : null,
     fetcher
@@ -118,7 +120,7 @@ export default function ProfileScreen() {
   if (showStatsAndRequest && canViewContent) {
     return (
       <View className="flex-1 bg-zinc-950">
-        <ProfileTabs username={profileUser.username} header={header} bottomInset={bottomInset} />
+        <ProfileTabs username={profileUser.username} header={header} bottomInset={bottomInset} onScroll={onScroll} />
         {followersModal}
       </View>
     );
@@ -126,7 +128,12 @@ export default function ProfileScreen() {
 
   return (
     <View className="flex-1 bg-zinc-950">
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: bottomInset + 16 }}>
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      >
         <ProfileHeader profileUser={profileUser} isOwnProfile={isOwnProfile} onUpdate={handleUpdate} onRefetch={handleRefetch} />
         {showStatsAndRequest && (
           <ProfileStatsRow

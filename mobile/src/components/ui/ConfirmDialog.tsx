@@ -10,6 +10,14 @@ interface ConfirmDialogProps {
   confirmText?: string;
   cancelText?: string;
   isDanger?: boolean;
+  /** Optional 3rd action rendered between Cancel and Confirm (e.g. "Discard & Leave"
+   * alongside Cancel="Stay" and Confirm="Save & Leave") — only the unsaved-changes
+   * dashboard dialogs use this today. Omit for the normal 2-button case. */
+  tertiaryText?: string;
+  onTertiary?: () => void;
+  /** Hides the Cancel button entirely — for the unsaved-changes dialog, where the header's
+   * X (onClose) already covers "stay", making a separate Cancel button redundant. */
+  hideCancelButton?: boolean;
 }
 
 // Generic port of frontend/src/components/ui/ConfirmModal.tsx (centered card, uppercase
@@ -25,6 +33,9 @@ export default function ConfirmDialog({
   confirmText = 'Confirm',
   cancelText = 'Cancel',
   isDanger = false,
+  tertiaryText,
+  onTertiary,
+  hideCancelButton = false,
 }: ConfirmDialogProps) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -42,9 +53,22 @@ export default function ConfirmDialog({
           </View>
 
           <View className="flex-row justify-end gap-3.5 border-t border-zinc-800 bg-zinc-950/40 p-5">
-            <Pressable onPress={onClose} className="rounded-xl border border-zinc-800 px-5 py-2">
-              <Text className="text-center text-xs font-bold text-zinc-400">{cancelText}</Text>
-            </Pressable>
+            {!hideCancelButton && (
+              <Pressable onPress={onClose} className="rounded-xl border border-zinc-800 px-5 py-2">
+                <Text className="text-center text-xs font-bold text-zinc-400">{cancelText}</Text>
+              </Pressable>
+            )}
+            {onTertiary && tertiaryText && (
+              <Pressable
+                onPress={() => {
+                  onTertiary();
+                  onClose();
+                }}
+                className="rounded-xl border border-red-900/40 px-5 py-2"
+              >
+                <Text className="text-center text-xs font-bold text-red-400">{tertiaryText}</Text>
+              </Pressable>
+            )}
             <Pressable
               onPress={() => {
                 onConfirm();

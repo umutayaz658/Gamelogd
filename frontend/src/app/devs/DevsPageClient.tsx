@@ -65,6 +65,8 @@ export default function DevsPageClient() {
                 } else {
                     if (activeWorkspace.type === 'org' && activeWorkspace.org) {
                         params.append('organisation', String(activeWorkspace.org.id));
+                    } else {
+                        params.append('personal_only', 'true');
                     }
                     const res = await api.get(`/projects/?${params.toString()}`);
                     setProjects(res.data.results ?? res.data);

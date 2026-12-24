@@ -18,6 +18,7 @@ import GameCarousel from '@/components/discovery/GameCarousel';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useBottomInset } from '@/context/BottomInsetContext';
+import { useHideOnScroll } from '@/lib/hooks/useHideOnScroll';
 import { getImageUrl } from '@/lib/utils';
 import { strings } from '@/lib/strings';
 
@@ -183,6 +184,7 @@ function DiscoverySection({
 export default function RecommendedScreen() {
   const { user } = useAuth();
   const bottomInset = useBottomInset();
+  const onScroll = useHideOnScroll();
   const username = user?.username;
   const hasPlatformLinked = !!user?.steam_id || !!user?.xbox_gamertag;
 
@@ -276,6 +278,8 @@ export default function RecommendedScreen() {
     <ScrollView
       className="bg-zinc-950"
       contentContainerStyle={{ padding: 16, paddingBottom: bottomInset + 16 }}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
     >
       <Text className="mb-6 text-2xl font-bold text-white">{strings.recommendedForYou}</Text>
 

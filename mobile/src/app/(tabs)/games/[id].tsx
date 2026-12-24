@@ -6,6 +6,7 @@ import useSWR from 'swr';
 import { fetcher, unwrapList } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useBottomInset } from '@/context/BottomInsetContext';
+import { useHideOnScroll } from '@/lib/hooks/useHideOnScroll';
 import { strings } from '@/lib/strings';
 import { GameDetail, Review } from '@/types';
 import GameDetailHeader from '@/components/game/GameDetailHeader';
@@ -30,6 +31,7 @@ export default function GameDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user: viewer } = useAuth();
   const bottomInset = useBottomInset();
+  const onScroll = useHideOnScroll();
   const [descExpanded, setDescExpanded] = useState(false);
   const [logModalVisible, setLogModalVisible] = useState(false);
   const [logIsReplay, setLogIsReplay] = useState(false);
@@ -146,6 +148,8 @@ export default function GameDetailScreen() {
         }
         ItemSeparatorComponent={() => <View className="h-4" />}
         contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
       />
 
       <LogGameModal

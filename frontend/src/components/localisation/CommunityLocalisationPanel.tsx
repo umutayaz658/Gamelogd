@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { Languages, Search, ArrowRight, ArrowLeft, Users } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Languages, Search, ArrowRight, ArrowLeft } from 'lucide-react';
 import api from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/lib/useTranslation';
@@ -43,7 +44,7 @@ export default function CommunityLocalisationPanel({
     const { t } = useTranslation();
 
     const { catalog, loading: catalogLoading } = useCatalog(projectId);
-    const { contributions, forKeyLang, submit, update, vote, approve, reject, remove } = useProjectTranslations(projectId);
+    const { contributions, forKeyLang, submit, update, vote, approve, unapprove, remove } = useProjectTranslations(projectId);
 
     const [language, setLanguage] = useState('');
     const activeLanguage = language || catalog?.languages[0]?.code || '';
@@ -55,11 +56,35 @@ export default function CommunityLocalisationPanel({
     const [search, setSearch] = useState('');
     const [view, setView] = useState<PanelView>('strings');
     const [permissions, setPermissions] = useState<string[]>([]);
+
+    // Switching `view` swaps the sticky header + content area via AnimatePresence, which
+    // unmounts the clicked <button> itself as part of removing the exiting branch — when a
+    // focused element is removed from the DOM, the browser moves focus to <body>, and that
+    // focus change is what was actually scrolling the page to (0,0), not a layout reflow from
+    // the content height changing. Blurring the button before the switch starts prevents that
+    // outright. Only ONE follow-up correction (next frame) runs after that — an earlier version
+    // also re-asserted scrollY on a handful of later timeouts as a safety net, but firing
+    // window.scrollTo repeatedly while framer-motion's own height/opacity transition is still
+    // playing fought with it and was visible as a brief flash on narrow (mobile-width) layouts,
+    // where the header's height delta between the two views is largest. The real "settle" point
+    // is handled by onAnimationComplete on the motion.div elements below instead, which fires
+    // exactly when the transition finishes rather than at a guessed delay.
+    const scrollYRef = useRef(0);
+    const switchView = (next: PanelView, e?: React.MouseEvent<HTMLButtonElement>) => {
+        e?.currentTarget.blur();
+        scrollYRef.current = window.scrollY;
+        setView(next);
+    };
+    const restoreScroll = () => window.scrollTo(window.scrollX, scrollYRef.current);
+    useLayoutEffect(() => {
+        restoreScroll();
+        const raf = requestAnimationFrame(restoreScroll);
+        return () => cancelAnimationFrame(raf);
+    }, [view]);
     const [busyId, setBusyId] = useState<number | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<CommunityTranslation | null>(null);
 
     const canApprove = permissions.includes('community_translation.approve');
-    const canReject = permissions.includes('community_translation.reject');
     const canDeleteAny = permissions.includes('community_translation.delete');
 
     // Clearing permissions when there's no user/project is a pure state update, done
@@ -105,8 +130,6 @@ export default function CommunityLocalisationPanel({
         });
     }, [catalog, namespaceFilter, statusFilter, search, approvedKeySet]);
 
-    const translatedCount = catalog?.keys.filter((k) => approvedKeySet.has(k.key)).length ?? 0;
-
     const handleSubmit = (key: string, payload: SuggestionPayload) => (
         submit(key, activeLanguage, payload).catch((err) => {
             toast.error(err.response?.data?.non_field_errors?.[0] || err.response?.data?.detail || err.response?.data?.text?.[0] || err.response?.data?.plural_forms?.[0] || 'Failed to submit translation.');
@@ -122,9 +145,9 @@ export default function CommunityLocalisationPanel({
         approve(c).catch((err) => toast.error(err.response?.data?.detail || 'Failed to approve translation.')).finally(() => setBusyId(null));
     };
 
-    const handleReject = (c: CommunityTranslation) => {
+    const handleUnapprove = (c: CommunityTranslation) => {
         setBusyId(c.id);
-        reject(c).catch((err) => toast.error(err.response?.data?.detail || 'Failed to reject translation.')).finally(() => setBusyId(null));
+        unapprove(c).catch((err) => toast.error(err.response?.data?.detail || 'Failed to unapprove translation.')).finally(() => setBusyId(null));
     };
 
     const performDelete = () => {
@@ -151,75 +174,140 @@ export default function CommunityLocalisationPanel({
         );
     }
 
+    const searchBox = (
+        <div className="relative flex-1 min-w-[180px] max-w-xs">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-600" />
+            <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search"
+                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 transition-all"
+            />
+        </div>
+    );
+    // Mobile-row variant of searchBox — no max-w-xs cap, so it fills whatever width is left
+    // next to contributorsLink in the narrow two-row layout below (desktop keeps searchBox
+    // as-is, unchanged).
+    const searchBoxMobile = (
+        <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-600" />
+            <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search"
+                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 transition-all"
+            />
+        </div>
+    );
+    const languageFilter = (
+        <FilterDropdown
+            label="Language"
+            icon={Languages}
+            value={activeLanguage}
+            options={(catalog?.languages ?? []).map((l) => ({ key: l.code, label: l.name }))}
+            onChange={setLanguage}
+        />
+    );
+    const namespaceFilterEl = (
+        <FilterDropdown
+            label="Namespace"
+            value={namespaceFilter}
+            options={namespaces.map((ns) => ({ key: ns, label: ns === 'all' ? 'All namespaces' : ns }))}
+            onChange={setNamespaceFilter}
+        />
+    );
+    const statusFilterEl = (
+        <FilterDropdown
+            label="Status"
+            value={statusFilter}
+            options={[
+                { key: 'all' as StatusFilter, label: 'All' },
+                { key: 'needs_translation' as StatusFilter, label: 'Needs translation' },
+                { key: 'has_official' as StatusFilter, label: 'Translated' },
+            ]}
+            onChange={setStatusFilter}
+        />
+    );
+    // Deliberately NOT a bordered filter-chip like the other buttons: it navigates to a
+    // different view rather than filtering the current one, so it reads as a link (colored
+    // text + arrow, no box) instead of looking like one more filter button — same treatment
+    // on desktop and mobile/web-mobile-view now (desktop used to keep the old boxed style,
+    // which was an inconsistency, not a deliberate choice).
+    const contributorsLink = (
+        <button
+            onClick={(e) => switchView('contributors', e)}
+            className="ml-auto flex items-center gap-1 px-1 text-xs font-bold text-blue-400 hover:text-blue-300 transition-colors whitespace-nowrap"
+        >
+            {t('contributors')} <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+    );
+
     return (
-        <div className="space-y-6">
-            <div className={cn('sticky z-20 bg-zinc-950 -mx-1 px-1 pb-4 pt-1', stickyTopClassName)}>
-                <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="space-y-4">
+            <div className={cn('sticky z-20 bg-zinc-950 -mx-1 px-1', stickyTopClassName)}>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div key={view} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} onAnimationComplete={restoreScroll}>
+                {view === 'contributors' ? (
                     <div className="flex items-center gap-3">
                         {headerExtra}
                         {headerExtra && <span className="text-zinc-700 text-lg font-light" aria-hidden="true">{SLASH_SEPARATOR}</span>}
-                        <div>
-                            {view === 'contributors' ? (
-                                <button onClick={() => setView('strings')} className="flex items-center gap-1.5 text-xl font-bold text-white hover:text-zinc-300 transition-colors">
-                                    <ArrowLeft className="w-4 h-4" /> {t('contributors')}
-                                </button>
-                            ) : (
-                                <h2 className="text-xl font-bold text-white">{t('localisation')}</h2>
-                            )}
-                            {view === 'strings' && catalog && (
-                                <p className="text-xs text-zinc-500 mt-0.5">
-                                    {[translatedCount, '/', catalog.keys.length, t('translatedCount')].join(' ')}
-                                </p>
-                            )}
-                        </div>
-                    </div>
-                </div>
-
-                {view === 'strings' && (
-                    <div className="flex items-center gap-2 flex-wrap mt-3">
-                        <div className="relative flex-1 min-w-[180px] max-w-xs">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-600" />
-                            <input
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Search strings..."
-                                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 transition-all"
-                            />
-                        </div>
-                        <FilterDropdown
-                            label="Language"
-                            icon={Languages}
-                            value={activeLanguage}
-                            options={(catalog?.languages ?? []).map((l) => ({ key: l.code, label: l.name }))}
-                            onChange={setLanguage}
-                        />
-                        <FilterDropdown
-                            label="Namespace"
-                            value={namespaceFilter}
-                            options={namespaces.map((ns) => ({ key: ns, label: ns === 'all' ? 'All namespaces' : ns }))}
-                            onChange={setNamespaceFilter}
-                        />
-                        <FilterDropdown
-                            label="Status"
-                            value={statusFilter}
-                            options={[
-                                { key: 'all' as StatusFilter, label: 'All' },
-                                { key: 'needs_translation' as StatusFilter, label: 'Needs translation' },
-                                { key: 'has_official' as StatusFilter, label: 'Translated' },
-                            ]}
-                            onChange={setStatusFilter}
-                        />
-                        <button
-                            onClick={() => setView('contributors')}
-                            className="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 hover:border-zinc-700 rounded-xl px-3 py-2.5 text-xs font-bold text-zinc-300 transition-all ml-auto"
-                        >
-                            <Users className="w-3.5 h-3.5" /> {t('contributors')} <ArrowRight className="w-3.5 h-3.5 text-zinc-500" />
+                        <button onClick={(e) => switchView('strings', e)} className="flex items-center gap-1.5 text-xl font-bold text-white hover:text-zinc-300 transition-colors">
+                            <ArrowLeft className="w-4 h-4" /> {t('contributors')}
                         </button>
                     </div>
+                ) : headerExtra ? (
+                    <div className="flex items-center justify-between gap-4 flex-wrap">
+                        <div className="flex items-center gap-3">
+                            {headerExtra}
+                            <span className="text-zinc-700 text-lg font-light" aria-hidden="true">{SLASH_SEPARATOR}</span>
+                            <h2 className="text-xl font-bold text-white">{t('localisation')}</h2>
+                        </div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            {searchBox}
+                            {languageFilter}
+                            {namespaceFilterEl}
+                            {statusFilterEl}
+                            {contributorsLink}
+                        </div>
+                    </div>
+                ) : (
+                    <>
+                        {/* Desktop — single row, unchanged */}
+                        <div className="hidden md:flex items-center gap-2 flex-wrap">
+                            {searchBox}
+                            {languageFilter}
+                            {namespaceFilterEl}
+                            {statusFilterEl}
+                            {contributorsLink}
+                        </div>
+                        {/* Mobile / web-mobile-view — two rows: search (fills remaining width)
+                            + Contributors link on top, the 3 filters below. */}
+                        <div className="flex md:hidden flex-col gap-2">
+                            <div className="flex items-center gap-2">
+                                {searchBoxMobile}
+                                {contributorsLink}
+                            </div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                                {languageFilter}
+                                {namespaceFilterEl}
+                                {statusFilterEl}
+                            </div>
+                        </div>
+                    </>
                 )}
+                </motion.div>
+              </AnimatePresence>
             </div>
 
-            {view === 'contributors' ? (
+            <AnimatePresence mode="wait" initial={false}>
+              {/* min-h-screen: Contributors' own first paint (before its fetch resolves) has no
+                  rows and no "no results" message yet (loading suppresses both), so it's briefly
+                  much shorter than the strings list it replaces. If that's shorter than the
+                  viewport, the browser clamps scrollY down to fit — a minimum height here (same
+                  fix as the native app's windowHeight one) keeps content tall enough that the
+                  clamp never triggers, rather than reacting to it after the fact with scrollTo. */}
+              <motion.div key={view} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} onAnimationComplete={restoreScroll} className="min-h-screen">
+              {view === 'contributors' ? (
                 <ContributorsPanel projectId={projectId} />
             ) : (
                 <>
@@ -245,14 +333,13 @@ export default function CommunityLocalisationPanel({
                                     contributions={forKeyLang(entry.key, activeLanguage)}
                                     currentUserId={user?.id ?? null}
                                     canApprove={canApprove}
-                                    canReject={canReject}
                                     canDeleteAny={canDeleteAny}
                                     busy={busyId !== null}
                                     onSubmit={handleSubmit}
                                     onUpdateOwn={handleUpdateOwn}
                                     onVote={vote}
                                     onApprove={handleApprove}
-                                    onReject={handleReject}
+                                    onUnapprove={handleUnapprove}
                                     onDelete={(c) => setDeleteTarget(c)}
                                 />
                             ))
@@ -268,6 +355,8 @@ export default function CommunityLocalisationPanel({
                     />
                 </>
             )}
+              </motion.div>
+            </AnimatePresence>
         </div>
     );
 }

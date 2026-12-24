@@ -5,11 +5,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useBottomInset } from '@/context/BottomInsetContext';
+import { useHideOnScroll } from '@/lib/hooks/useHideOnScroll';
 import { strings } from '@/lib/strings';
 import { Post } from '@/types';
 import PostCardReadOnly from '@/components/feed/PostCardReadOnly';
 import FeedSkeleton from '@/components/feed/FeedSkeleton';
 import TrendingHashtags from '@/components/discovery/TrendingHashtags';
+import EntitySearch from '@/components/nav/EntitySearch';
 
 interface ExplorePostsResponse {
   results: Post[];
@@ -23,13 +25,10 @@ interface ExplorePostsResponse {
 // app and mobile web, so this intentionally matches that established preference instead
 // of porting web's sticky behavior verbatim). Flagged here as a conscious Kural 1
 // deviation, not an oversight.
-//
-// No SidebarSearch fallback for anonymous mobile visitors (web only needs that because its
-// OWN mobile view has no other way to reach user/org/project search — TopHeader's search
-// icon is available to every visitor on native, signed in or not, since Faz 1).
 export default function ExploreScreen() {
   const { user } = useAuth();
   const bottomInset = useBottomInset();
+  const onScroll = useHideOnScroll();
   const { hashtag: hashtagParam } = useLocalSearchParams<{ hashtag?: string }>();
   const activeHashtag = hashtagParam && hashtagParam.length > 0 ? hashtagParam : null;
 
@@ -120,6 +119,13 @@ export default function ExploreScreen() {
 
   const header = (
     <>
+      {/* User/organisation/project search (EntitySearch) — used to live in
+          AccountDrawer, moved here since Explore's own icon is a magnifying glass now,
+          both on the bottom tab and in AccountDrawer's own menu (matches web, where this
+          same move happened: it left MobileSidebarDrawer for the top of ExploreClient's
+          mobile view — desktop's always-visible sidebar keeps its own copy, unaffected). */}
+      <EntitySearch />
+
       {activeHashtag && (
         <View className="mb-4 flex-row items-center justify-between rounded-2xl border border-emerald-500/20 bg-emerald-950/10 p-4">
           <View>
@@ -201,6 +207,8 @@ export default function ExploreScreen() {
       }
       contentContainerStyle={{ padding: 16, paddingBottom: bottomInset + 16 }}
       className="bg-zinc-950"
+      onScroll={onScroll}
+      scrollEventThrottle={16}
     />
   );
 }

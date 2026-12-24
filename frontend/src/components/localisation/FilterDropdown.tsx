@@ -21,11 +21,11 @@ export default function FilterDropdown<T extends string>({
         <div className="relative">
             <button
                 onClick={() => setOpen(!open)}
-                className="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 hover:border-zinc-700 rounded-xl px-3 py-2.5 text-xs font-bold text-zinc-300 transition-all"
+                className="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 hover:border-zinc-700 rounded-xl px-3 py-2 md:py-2.5 text-xs font-bold text-zinc-300 transition-all"
             >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-3 h-3 md:w-3.5 md:h-3.5" />
                 {current?.label ?? label}
-                <ChevronDown className="w-3.5 h-3.5 text-zinc-500" />
+                <ChevronDown className="hidden md:block w-3.5 h-3.5 text-zinc-500" />
             </button>
             {open && (
                 <>
