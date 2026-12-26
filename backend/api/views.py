@@ -2,7 +2,7 @@ import logging
 import random
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework import viewsets, permissions, filters, generics
+from rest_framework import viewsets, permissions, filters, generics, serializers
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
@@ -1400,6 +1400,11 @@ class LogoutView(generics.GenericAPIView):
     """
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
+    # No request/response body to describe, but GenericAPIView requires one to render the
+    # browsable-API form — without it, a bare GET (e.g. a bot probing the URL) 500s with
+    # AssertionError instead of a clean 405, since content negotiation picks the
+    # browsable renderer for non-JSON Accept headers.
+    serializer_class = serializers.Serializer
 
     def post(self, request, *args, **kwargs):
         response = Response({'detail': 'Logged out.'}, status=status.HTTP_200_OK)
