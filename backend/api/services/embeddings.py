@@ -11,13 +11,27 @@ Falls back to the older keyword-based heuristics (auto_categorize_post/
 POST_CATEGORY_KEYWORDS in categorize.py) if the model can't be loaded
 (e.g. no network on first run to fetch model weights), so post creation
 never breaks because of this.
+
+The actual model load + encode runs in a short-lived subprocess (classify_worker.py),
+not in this process — see _classify_text_combined() and that module's docstring for why.
+The lower-level helpers below (_get_model, _encode, etc.) are what that subprocess calls
+into when it imports this same module fresh in its own process.
 """
+import json
 import logging
 import os
+import pathlib
+import subprocess
+import sys
 import threading
-import time
 
 import numpy as np
+
+# Three levels up from .../api/services/embeddings.py is the backend root (where
+# manage.py and classify_worker.py's package live) — used as the subprocess's cwd so
+# `-m api.services.classify_worker` resolves without depending on Django being set up
+# or on the caller's own working directory.
+_BACKEND_ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 
 # classify_review_async/classify_post_async each spawn a fresh threading.Thread per
 # review/post, and _get_model() lazily imports sentence_transformers/transformers on
@@ -102,74 +116,6 @@ _model = None
 _interest_matrix = None
 _category_matrix = None
 
-# The loaded model (+ description matrices) sits at ~400MB+ resident memory for as long as
-# the process lives, billed continuously by Railway regardless of whether it's actually
-# doing anything — on a low-traffic app, most of that time is idle between classification
-# calls. Freeing it after a quiet stretch trades a few seconds of extra latency on the next
-# post/review (model reloads lazily, same as a fresh deploy) for not paying for that memory
-# around the clock. Harmless no-op once traffic is frequent enough that it never goes idle.
-IDLE_UNLOAD_SECONDS = 20 * 60
-_last_used = None
-_idle_unloader_started = False
-
-# classify_post_async runs classification on a background thread per post, so concurrent
-# posts mean concurrent threads reaching this module at the same time. Verified by testing
-# two simultaneous posts directly against a running server: without this lock, one post's
-# result came back tagged with another post's interests (the shared SentenceTransformer
-# instance is not safe for concurrent .encode() calls) — silently wrong data, not just a
-# race on the lazy singleton init. Every encode() call funnels through _encode() below,
-# which holds this lock for its whole duration, so concurrent posts queue instead of
-# corrupting each other. Inference is already ~5-6s CPU-bound work, so serializing it adds
-# queuing delay under concurrent load but doesn't change single-post latency.
-_lock = threading.Lock()
-
-
-def _unload_idle_model():
-    """Called under _lock by the background checker below. Clears the model and both
-    description matrices — all three get rebuilt together the next time anything needs
-    them, same as a fresh process start."""
-    global _model, _interest_matrix, _category_matrix
-    if _model is None:
-        return
-    logger.info("Unloading idle embedding model (idle >= %ss)", IDLE_UNLOAD_SECONDS)
-    _model = None
-    _interest_matrix = None
-    _category_matrix = None
-    # Confirmed live (py-spy + Railway logs) that this function was already firing
-    # correctly on schedule, yet RSS never moved: dropping the references above only
-    # lets glibc reuse that memory for the next allocation inside this process — by
-    # default glibc does not hand freed heap back to the OS, so the RSS Railway bills on
-    # stays exactly where it was even though nothing is using it anymore. gc.collect()
-    # ensures the torch/numpy objects are actually freed (not just unreferenced), and
-    # malloc_trim(0) forces glibc to release what it can back to the OS immediately.
-    import ctypes
-    import gc
-    gc.collect()
-    try:
-        ctypes.CDLL("libc.so.6").malloc_trim(0)
-    except OSError:
-        pass
-
-
-def _start_idle_unloader():
-    """Started once, the first time the model loads; keeps running for the rest of the
-    process's life so it also catches later load/unload cycles, not just the first one."""
-    global _idle_unloader_started
-    if _idle_unloader_started:
-        return
-    _idle_unloader_started = True
-
-    def _run():
-        while True:
-            time.sleep(60)
-            with _lock:
-                if _model is not None and _last_used is not None \
-                        and time.monotonic() - _last_used >= IDLE_UNLOAD_SECONDS:
-                    _unload_idle_model()
-
-    threading.Thread(target=_run, daemon=True).start()
-
-
 _torch_threads_configured = False
 
 
@@ -182,15 +128,13 @@ def _get_model():
             # read before torch's native backend initializes its thread pool, so set them
             # explicitly too rather than relying solely on import ordering. Torch only
             # allows set_num_interop_threads to be called once per process (it raises on a
-            # second call) — harmless here since the idle-unloader only clears our own
-            # _model reference, never torch's already-initialized native thread pool, so
-            # there's nothing to redo on a reload within the same process.
+            # second call) — harmless here since this module only ever loads one model per
+            # (short-lived, subprocess) process lifetime, so there's nothing to redo.
             torch.set_num_threads(1)
             torch.set_num_interop_threads(1)
             _torch_threads_configured = True
         from sentence_transformers import SentenceTransformer
         _model = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
-        _start_idle_unloader()
     return _model
 
 
@@ -212,14 +156,13 @@ def _get_category_matrix():
 
 def _encode(text):
     """Every embedding computation (single-text or the description matrices) goes through
-    here, serialized by _lock — see the comment above it for why."""
-    global _last_used
-    with _lock:
-        model = _get_model()
-        _get_interest_matrix()
-        _get_category_matrix()
-        _last_used = time.monotonic()
-        return model.encode(text, normalize_embeddings=True)
+    here. No locking needed: this module only ever runs in classify_worker.py's own
+    subprocess now, one classification per process, so there's no concurrent caller to
+    race against within a single process."""
+    model = _get_model()
+    _get_interest_matrix()
+    _get_category_matrix()
+    return model.encode(text, normalize_embeddings=True)
 
 
 def _interests_from_embedding(text_emb):
@@ -235,13 +178,33 @@ def _category_from_embedding(text_emb):
     return names[best] if sims[best] >= CATEGORY_MATCH_THRESHOLD else CATEGORY_FALLBACK
 
 
+def _classify_text_combined(text):
+    """
+    Runs classify_worker.py in a fresh subprocess and returns (category, interests) from
+    a single encode() call there — see that module's docstring for why this runs out of
+    process. 60s timeout: model load + inference is normally ~5-10s on Railway's CPU;
+    anything beyond that means something's actually stuck, not just slow.
+    """
+    proc = subprocess.run(
+        [sys.executable, '-m', 'api.services.classify_worker'],
+        input=text.encode('utf-8'),
+        capture_output=True,
+        timeout=60,
+        cwd=str(_BACKEND_ROOT),
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"classify_worker failed (exit {proc.returncode}): {proc.stderr.decode('utf-8', 'replace')[-2000:]}")
+    result = json.loads(proc.stdout)
+    return result['category'], result['interests']
+
+
 def classify_interests(text):
     """Multi-label: returns every interest tag name the text is semantically close to."""
     text = (text or '').strip()
     if not text:
         return []
-    text_emb = _encode(text)
-    return _interests_from_embedding(text_emb)
+    _, interests = _classify_text_combined(text)
+    return interests
 
 
 def classify_category(text):
@@ -249,8 +212,8 @@ def classify_category(text):
     text = (text or '').strip()
     if not text:
         return CATEGORY_FALLBACK
-    text_emb = _encode(text)
-    return _category_from_embedding(text_emb)
+    category, _ = _classify_text_combined(text)
+    return category
 
 
 def classify_review(review):
@@ -332,15 +295,13 @@ def classify_post(post):
             if category is None:
                 category = CATEGORY_FALLBACK
         else:
-            # One encode() call for the post text, reused for both the category and
-            # interest-tag comparisons — these used to each call model.encode(text)
-            # independently, doubling inference time for no benefit (same input, same
-            # embedding). Inference itself is CPU-bound and slow on Railway's allocated
-            # CPU (~5-6s per call), so this halves per-post latency.
-            text_emb = _encode(text)
+            # One classify_worker subprocess call for the post text, reused for both the
+            # category and interest-tag comparisons — these used to each call
+            # model.encode(text) independently, doubling inference time for no benefit
+            # (same input, same embedding, and now also a second subprocess spawn).
+            embedding_category, interests = _classify_text_combined(text)
             if category is None:
-                category = _category_from_embedding(text_emb)
-            interests = _interests_from_embedding(text_emb)
+                category = embedding_category
         return category, interests
     except Exception:
         from api.services.categorize import auto_categorize_post
