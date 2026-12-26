@@ -129,11 +129,26 @@ def _unload_idle_model():
     description matrices — all three get rebuilt together the next time anything needs
     them, same as a fresh process start."""
     global _model, _interest_matrix, _category_matrix
-    if _model is not None:
-        logger.info("Unloading idle embedding model (idle >= %ss)", IDLE_UNLOAD_SECONDS)
+    if _model is None:
+        return
+    logger.info("Unloading idle embedding model (idle >= %ss)", IDLE_UNLOAD_SECONDS)
     _model = None
     _interest_matrix = None
     _category_matrix = None
+    # Confirmed live (py-spy + Railway logs) that this function was already firing
+    # correctly on schedule, yet RSS never moved: dropping the references above only
+    # lets glibc reuse that memory for the next allocation inside this process — by
+    # default glibc does not hand freed heap back to the OS, so the RSS Railway bills on
+    # stays exactly where it was even though nothing is using it anymore. gc.collect()
+    # ensures the torch/numpy objects are actually freed (not just unreferenced), and
+    # malloc_trim(0) forces glibc to release what it can back to the OS immediately.
+    import ctypes
+    import gc
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except OSError:
+        pass
 
 
 def _start_idle_unloader():
