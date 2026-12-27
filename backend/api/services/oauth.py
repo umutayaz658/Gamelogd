@@ -61,20 +61,24 @@ def get_xbox_oauth_url(callback_url):
     }
     return f"https://login.live.com/oauth20_authorize.srf?{urllib.parse.urlencode(params)}"
 
-def exchange_microsoft_code(code, callback_url):
+def exchange_microsoft_code(code, callback_url, use_client_secret=True):
     """
-    Exchanges the OAuth code for an access token.
+    Exchanges the OAuth code for an access token. `use_client_secret=False` for the
+    mobile/ngrok dev redirect_uri, which Azure treats as a "Mobile and desktop
+    applications" (public client) registration — Microsoft's token endpoint rejects
+    the exchange outright ("Public clients can't send a client secret") if one is
+    included there, unlike web's own "Web" (confidential client) registration.
     """
     client_id = getattr(settings, 'MICROSOFT_CLIENT_ID', '')
-    client_secret = getattr(settings, 'MICROSOFT_CLIENT_SECRET', '')
-    
+
     data = {
         'client_id': client_id,
-        'client_secret': client_secret,
         'code': code,
         'grant_type': 'authorization_code',
         'redirect_uri': callback_url
     }
+    if use_client_secret:
+        data['client_secret'] = getattr(settings, 'MICROSOFT_CLIENT_SECRET', '')
     
     response = requests.post('https://login.live.com/oauth20_token.srf', data=data, timeout=10)
     response.raise_for_status()
@@ -147,14 +151,14 @@ def get_xbox_profile(xsts_token, user_hash):
     
     return {'xuid': xuid, 'gamertag': gamertag}
 
-def process_xbox_oauth_flow(code, callback_url):
+def process_xbox_oauth_flow(code, callback_url, use_client_secret=True):
     """
     Executes the entire Xbox Live OAuth flow.
     Returns the user's Xbox Gamertag.
     """
     try:
         # Step 1: Get Microsoft Access Token
-        access_token = exchange_microsoft_code(code, callback_url)
+        access_token = exchange_microsoft_code(code, callback_url, use_client_secret)
         
         # Step 2: Authenticate with Xbox Live
         user_token = authenticate_with_xbox_live(access_token)
@@ -169,5 +173,6 @@ def process_xbox_oauth_flow(code, callback_url):
         
         return gamertag, xuid, xsts_token, user_hash
     except Exception as e:
-        print(f"Xbox OAuth Flow Error: {e}")
+        detail = getattr(getattr(e, 'response', None), 'text', None)
+        print(f"Xbox OAuth Flow Error: {e}" + (f" | response body: {detail}" if detail else ""))
         return None

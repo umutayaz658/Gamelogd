@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { TextInput, View } from 'react-native';
-import { getCountryCallingCode } from 'libphonenumber-js/mobile';
+import { getCountryCallingCode, parsePhoneNumberFromString } from 'libphonenumber-js/mobile';
 
 import CountryCodeField from './CountryCodeField';
 
@@ -12,9 +12,31 @@ interface PhoneNumberFieldProps {
 // Combined country-code + digits input, producing the same "+<callingCode><digits>"
 // shape web's react-phone-number-input produces for formData.phoneNumber — no
 // client-side validity check here either, matching web (it just sends the string as-is).
-export default function PhoneNumberField({ onChange }: PhoneNumberFieldProps) {
+export default function PhoneNumberField({ value, onChange }: PhoneNumberFieldProps) {
   const [countryCode, setCountryCode] = useState('');
   const [digits, setDigits] = useState('');
+
+  // Hydrates from an existing `value` (e.g. Settings' Account tab pre-filling the
+  // user's already-saved phone_number) once, on mount only — Registration's own use of
+  // this field never had a starting value, which is the only reason this component
+  // worked without ever reading its own `value` prop until now. Deliberately NOT keyed
+  // on `value` beyond mount: every keystroke here calls onChange(), which would
+  // otherwise re-parse the very string this component just emitted on every character —
+  // an in-progress, not-yet-valid number (e.g. "+90555") can fail to parse back to the
+  // same digits, wiping what the user is mid-typing.
+  useEffect(() => {
+    if (!value) return;
+    const parsed = parsePhoneNumberFromString(value);
+    if (!parsed) return;
+    // Deferred — this effect's own setState calls would otherwise fire synchronously
+    // within the effect body, cascading a second render immediately on mount.
+    const timeout = setTimeout(() => {
+      setCountryCode(parsed.country ?? '');
+      setDigits(parsed.nationalNumber);
+    }, 0);
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const emit = (nextCountryCode: string, nextDigits: string) => {
     if (!nextCountryCode || !nextDigits) {

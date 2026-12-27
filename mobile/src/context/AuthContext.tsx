@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 
 import api from '@/lib/api';
 import { clearToken, getToken, setToken } from '@/lib/secureStore';
+import { registerPushToken, unregisterPushToken } from '@/lib/pushNotifications';
 import { useToast } from '@/context/ToastContext';
 import { User } from '@/types';
 
@@ -42,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             try {
                 const { data } = await api.get<User>('/users/me/');
                 setUser(data);
+                registerPushToken();
             } catch {
                 await clearToken();
                 setUser(null);
@@ -56,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
             const { data } = await api.get<User>('/users/me/');
             setUser(data);
+            registerPushToken();
             // dismissTo, not replace — '/' is already in the stack (the screen shown
             // before Login/Register/Verify was pushed on top); replace() would leave
             // that existing instance buried and mount a brand-new one on top of it
@@ -79,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     const logout = async () => {
+        await unregisterPushToken();
         try {
             await api.post('/logout/', {}, { __isLogout: true } as never);
         } catch {

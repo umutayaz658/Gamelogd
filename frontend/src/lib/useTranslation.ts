@@ -1058,6 +1058,12 @@ const englishTranslations = {
     unlockData: 'Unlock Data',
     requestPitchDeck: 'Request Pitch Deck',
     manageRoles: 'Manage Roles',
+    tos: 'Terms of Service',
+    privacyPolicy: 'Privacy Policy',
+    cookiePolicy: 'Cookie Policy',
+    tosContent: "By utilizing Gamelogd, you agree to comply with standard platform guidelines. All content generated, including comments, game ratings, and project pitch descriptions must respect intellectual property rights and follow respectful community interaction standards. Abuse, harassment, scraping, or malicious API exploitation are strictly prohibited and will lead to swift account termination without warnings.",
+    privacyContent: "Your privacy is paramount at Gamelogd. We collect registration details (username, email), optional platform integration coordinates (Steam ID, connection state toggles), and system settings. When syncing Steam libraries, we process only public game playtimes to calculate preferences and display achievements. We do not sell user data to advertising entities, and users maintain complete control over profile visibility through the Privacy & Safety control settings.",
+    cookieContent: "Gamelogd utilizes essential cookies to maintain authenticated session tokens (JWT tokens) and secure persistent settings. Performance cookies may be used to load user settings preferences (accent color, font sizes) immediately on application mount. No non-essential tracking cookies are loaded without explicit choice.",
 };
 
 export type TranslationKeys = typeof englishTranslations;
@@ -2122,6 +2128,12 @@ const globalTranslations: Record<LocaleType, TranslationKeys> = {
         unlockData: 'Verinin Kilidini Aç',
         requestPitchDeck: 'Sunum Dosyası İste',
         manageRoles: 'Rolleri Yönet',
+        tos: 'Kullanım Koşulları',
+        privacyPolicy: 'Gizlilik Politikası',
+        cookiePolicy: 'Çerez Politikası',
+        tosContent: "Gamelogd'u kullanarak standart platform kurallarına uymayı kabul etmiş olursunuz. Yorumlar, oyun derecelendirmeleri ve proje sunum açıklamaları dahil olmak üzere oluşturulan tüm içerikler fikri mülkiyet haklarına saygı duymalı ve topluluk etkileşim standartlarına uygun olmalıdır. Kötüye kullanım, taciz veya kötü niyetli API kullanımı kesinlikle yasaktır ve hesapların uyarısız kapatılmasına yol açacaktır.",
+        privacyContent: "Gizliliğiniz Gamelogd için son derece önemlidir. Kayıt bilgilerini (kullanıcı adı, e-posta), isteğe bağlı platform entegrasyon koordinatlarını (Steam ID, bağlantı durumu anahtarları) ve sistem ayarlarını toplarız. Steam kütüphanelerini eşitlerken, yalnızca tercihleri hesaplamak ve başarımları göstermek için herkese açık oyun sürelerini işleriz. Kullanıcı verilerini reklam şirketlerine satmayız ve kullanıcılar Gizlilik & Güvenlik ayarları aracılığıyla profil görünürlüğünü tamamen kontrol edebilirler.",
+        cookieContent: "Gamelogd, oturumlarınızı (JWT) sürdürmek ve ayarları güvenli şekilde saklamak için gerekli çerezleri kullanır. Görünüm ayarlarını (vurgu rengi, yazı tipi boyutları) hemen yüklemek için tercih çerezleri kullanılabilir. İsteğe bağlı hiçbir takip çerezi onayınız olmadan yüklenmez.",
     },
     Spanish: {
         explore: 'Explorar',
@@ -3179,6 +3191,12 @@ const globalTranslations: Record<LocaleType, TranslationKeys> = {
         unlockData: 'Desbloquear Datos',
         requestPitchDeck: 'Solicitar Pitch Deck',
         manageRoles: 'Gestionar Roles',
+        tos: 'Términos de Servicio',
+        privacyPolicy: 'Política de Privacidad',
+        cookiePolicy: 'Política de Cookies',
+        tosContent: "Al utilizar Gamelogd, usted acepta cumplir con las pautas de la plataforma.",
+        privacyContent: "Su privacidad es primordial en Gamelogd. Recopilamos detalles de registro y configuraciones.",
+        cookieContent: "Gamelogd utiliza cookies esenciales para mantener sesiones.",
     },
     French: {
         explore: 'Explorer',
@@ -4236,6 +4254,12 @@ const globalTranslations: Record<LocaleType, TranslationKeys> = {
         unlockData: 'Déverrouiller les Données',
         requestPitchDeck: 'Demander le Pitch Deck',
         manageRoles: 'Gérer les Rôles',
+        tos: "Conditions d'utilisation",
+        privacyPolicy: 'Politique de confidentialité',
+        cookiePolicy: 'Politique relative aux cookies',
+        tosContent: "En utilisant Gamelogd, vous acceptez de respecter les règles de la plateforme.",
+        privacyContent: "Votre vie privée est essentielle sur Gamelogd. Nous collectons des données de profil et des paramètres.",
+        cookieContent: "Gamelogd utilise des cookies essentiels pour maintenir les sessions.",
     },
     German: {
         explore: 'Entdecken',
@@ -5293,6 +5317,12 @@ const globalTranslations: Record<LocaleType, TranslationKeys> = {
         unlockData: 'Daten Freischalten',
         requestPitchDeck: 'Pitch Deck Anfordern',
         manageRoles: 'Rollen Verwalten',
+        tos: 'Nutzungsbedingungen',
+        privacyPolicy: 'Datenschutzerklärung',
+        cookiePolicy: 'Cookie-Richtlinie',
+        tosContent: "Durch die Nutzung von Gamelogd stimmen Sie den Plattformregeln zu.",
+        privacyContent: "Datenschutz ist wichtig. Wir erfassen Profildaten und Einstellungen.",
+        cookieContent: "Gamelogd verwendet Cookies, um Sitzungen aufrechtzuerhalten.",
     }
 };
 

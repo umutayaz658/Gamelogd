@@ -54,18 +54,12 @@ def default_user_settings():
         "matureContent": False,
         "newFollowers": True,
         "mentions": True,
-        "jobAlerts": True,
         "language": "English",
         "fontSize": "Medium",
         "accentColor": "Emerald",
         "steamStatusPrivate": False,
         "connected_accounts": {
-            "psn": {"connected": False, "username": ""},
-            "xbox": {"connected": False, "username": ""},
-            "twitch": {"connected": False, "username": ""},
-            "epic": {"connected": False, "username": ""},
-            "gog": {"connected": False, "username": ""},
-            "ea": {"connected": False, "username": ""}
+            "xbox": {"connected": False, "username": ""}
         }
     }
 
@@ -294,12 +288,74 @@ def create_notification(recipient, actor, verb, target=None, target_type=None, t
             existing.save(update_fields=['actor_count', 'recent_actor_ids', 'actor', 'verb', 'is_read', 'created_at'])
             return existing
 
-    return Notification.objects.create(
+    notification = Notification.objects.create(
         recipient=recipient, actor=actor, verb=verb,
         target_type=target_type, target_id=target_id,
         notification_type=notification_type or '',
         recent_actor_ids=[actor.id],
     )
+    # Only on brand-new rows, not the "reused existing" branch above — a post that gets
+    # 50 likes in an hour should push once, not 50 times; the in-app row still updates
+    # silently every time either way (Twitter/Instagram's own behavior for this).
+    _send_push_for_notification(recipient, actor, verb, notification_type)
+    return notification
+
+
+# Which settings toggle (see default_user_settings) gates a push for each notification_type
+# — mirrors Twitter/Instagram: the toggle only affects whether a push goes out, never
+# whether the notification itself is created (it still always shows up in-app). Any
+# notification_type not listed here has no toggle on web and is always eligible to push.
+_PUSH_SETTINGS_GATE = {
+    'follow': 'newFollowers',
+    'follow_request': 'newFollowers',
+    'mention': 'mentions',
+}
+
+
+from concurrent.futures import ThreadPoolExecutor
+
+# Bounded worker pool for push sends, rather than one raw `threading.Thread` per
+# notification (unlike the Steam/Xbox sync threads this mirrors, which fire rarely,
+# on-demand — notifications fire on nearly every social interaction, so an unbounded
+# thread-per-call could pile up arbitrarily many concurrent threads/DB connections/
+# in-flight HTTPS calls under a burst of distinct first-time actors). A fixed-size pool
+# queues excess work instead of spawning without limit; stdlib only, no new dependency.
+_PUSH_EXECUTOR = ThreadPoolExecutor(max_workers=10, thread_name_prefix='push-send')
+
+
+def _send_push_for_notification(recipient, actor, verb, notification_type):
+    settings_key = _PUSH_SETTINGS_GATE.get(notification_type)
+    if settings_key and not recipient.settings.get(settings_key, True):
+        return
+
+    def run():
+        from django.db import connections
+        from api.services.push import send_push_notification
+        try:
+            send_push_notification(recipient, 'Gamelogd', f'@{actor.username} {verb}')
+        finally:
+            # Same reasoning as the Steam/Xbox background sync threads: this never goes
+            # through Django's request/response cycle, so nothing else closes this
+            # thread's own DB connection for us.
+            connections.close_all()
+
+    _PUSH_EXECUTOR.submit(run)
+
+
+class PushToken(models.Model):
+    """
+    One row per device that's registered for push (a user signed in on two phones has
+    two rows). `token` is an Expo push token (e.g. "ExponentPushToken[xxxx]") — unique
+    on its own, not per-user, since re-registering the same device under a different
+    account (sign out, sign in as someone else) should move the token to that account
+    rather than leave a stale duplicate pointing at the previous one.
+    """
+    user = models.ForeignKey(django_settings.AUTH_USER_MODEL, related_name='push_tokens', on_delete=models.CASCADE)
+    token = models.CharField(max_length=255, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"PushToken for {self.user}: {self.token}"
 
 
 @receiver(post_save, sender=Follow)
