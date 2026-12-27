@@ -169,7 +169,7 @@ const translations = {
         helpCenter: "Help Center",
         username: "Username",
         email: "Email",
-        saveProfileChanges: "Save Profile Changes",
+        saveProfileChanges: "Save Changes",
         saving: "Saving...",
         changePassword: "Change Password",
         dangerZone: "Danger Zone",
@@ -179,12 +179,7 @@ const translations = {
         connect: "Connect",
         disconnect: "Disconnect",
         steamDesc: "Sync your Steam library and achievements.",
-        psnDesc: "Connect your PSN account.",
         xboxDesc: "Connect your Xbox Live account.",
-        twitchDesc: "Connect your Twitch account.",
-        epicDesc: "Sync your Epic Games library.",
-        gogDesc: "Sync your GOG Galaxy library.",
-        eaDesc: "Sync your EA App library.",
         privateProfile: "Private Profile",
         privateProfileDesc: "Only followers can see your profile and activity.",
         allowDms: "Allow Direct Messages",
@@ -199,8 +194,6 @@ const translations = {
         newFollowersDesc: "Notify me when someone follows me.",
         mentions: "Mentions",
         mentionsDesc: "Notify me when I'm mentioned in a post or comment.",
-        jobAlerts: "Job Alerts",
-        jobAlertsDesc: "Notify me about new developer roles matching my skills.",
         language: "Language",
         fontSize: "Font Size",
         accentColor: "Accent Color",
@@ -237,11 +230,6 @@ const translations = {
         verificationCodeRequired: "Enter the 6-digit code",
         confirmEmailChange: "Confirm",
         successEmailChange: "Email address updated successfully.",
-        connectTitle: "Connect",
-        gamerIdLabel: "Gamer ID / Username",
-        connectModalPlaceholder: "Enter your ID...",
-        connectModalHelp: "This will showcase your connected status on your profile. Libraries sync automatically where API parameters permit.",
-        saveConnection: "Save Connection",
         done: "Done",
         faqsTitle: "Frequently Asked Questions",
         searchPlaceholder: "Search answers...",
@@ -269,10 +257,6 @@ const translations = {
         steamSuccess: "Steam connected successfully. Library sync started in the background.",
         confirmUnblockTitle: "Unblock User",
         confirmUnblockMsg: "Are you sure you want to unblock @{username}?",
-        successPlatformUpdate: "account updated successfully!",
-        errorPlatformUpdate: "Failed to save connection config.",
-        confirmPlatformDisconnect: "Are you sure you want to disconnect",
-        successPlatformDisconnect: "disconnected.",
         errorPasswordsMatch: "New passwords do not match!",
         successPasswordChange: "Password changed successfully!",
         errorPasswordChange: "Incorrect current password or invalid new password.",
@@ -324,6 +308,10 @@ const translations = {
         faqA5: "Game DNA is Gamelogd's custom metric system that analyzes synced playtimes to generate visual distribution charts showing your favorite genres.",
         faqQ6: "How do I apply for developer jobs?",
         faqA6: "Browse open roles inside the Dev Hub. If your linked skill badges match the role requirements, you can click Apply to share your developer profile.",
+        faqCategoryAccount: "Account Support",
+        faqCategoryLibrary: "Library Syncing",
+        faqCategoryDna: "Game DNA & Matching",
+        faqCategoryJob: "Job & Devlogs",
         loadingSettings: "Loading settings...",
         showBirthDateHint: "Show your birth date on your public profile.",
         fontSizeSmall: "Small",
@@ -347,7 +335,7 @@ const translations = {
         helpCenter: "Yardım Merkezi",
         username: "Kullanıcı Adı",
         email: "E-posta",
-        saveProfileChanges: "Profil Değişikliklerini Kaydet",
+        saveProfileChanges: "Değişiklikleri Kaydet",
         saving: "Kaydediliyor...",
         changePassword: "Şifreyi Değiştir",
         dangerZone: "Tehlikeli Bölge",
@@ -357,12 +345,7 @@ const translations = {
         connect: "Bağla",
         disconnect: "Bağlantıyı Kes",
         steamDesc: "Steam kütüphanenizi ve başarımlarınızı senkronize edin.",
-        psnDesc: "PSN hesabınızı bağlayın.",
         xboxDesc: "Xbox Live hesabınızı bağlayın.",
-        twitchDesc: "Twitch hesabınızı bağlayın.",
-        epicDesc: "Epic Games kütüphanenizi senkronize edin.",
-        gogDesc: "GOG Galaxy kütüphanenizi senkronize edin.",
-        eaDesc: "EA App kütüphanenizi senkronize edin.",
         privateProfile: "Gizli Profil",
         privateProfileDesc: "Profilinizi ve aktivitelerinizi sadece takipçileriniz görebilir.",
         allowDms: "Doğrudan Mesajlara İzin Ver",
@@ -377,8 +360,6 @@ const translations = {
         newFollowersDesc: "Biri beni takip ettiğinde bildirim gönder.",
         mentions: "Bahsedilmeler",
         mentionsDesc: "Bir gönderide veya yorumda benden bahsedildiğinde bildirim gönder.",
-        jobAlerts: "İş İlanı Uyarıları",
-        jobAlertsDesc: "Yeteneklerime uygun yeni geliştirici rolleri hakkında bildirim gönder.",
         language: "Dil",
         fontSize: "Yazı Boyutu",
         accentColor: "Vurgu Rengi",
@@ -415,11 +396,6 @@ const translations = {
         verificationCodeRequired: "6 haneli kodu girin",
         confirmEmailChange: "Onayla",
         successEmailChange: "E-posta adresi başarıyla güncellendi.",
-        connectTitle: "Bağlan",
-        gamerIdLabel: "Oyuncu Kimliği / Kullanıcı Adı",
-        connectModalPlaceholder: "Kimliğinizi girin...",
-        connectModalHelp: "Bu işlem, bağlanan platform durumunuzu profilinizde sergileyecektir. API izin verdiği ölçüde kütüphaneler otomatik olarak eşitlenir.",
-        saveConnection: "Bağlantıyı Kaydet",
         done: "Tamam",
         faqsTitle: "Sıkça Sorulan Sorular",
         searchPlaceholder: "Cevaplarda ara...",
@@ -447,10 +423,6 @@ const translations = {
         steamSuccess: "Steam başarıyla bağlandı. Kütüphane senkronizasyonu arka planda başladı.",
         confirmUnblockTitle: "Kullanıcı Engeli Kaldır",
         confirmUnblockMsg: "@{username} kullanıcısının engelini kaldırmak istediğinizden emin misiniz?",
-        successPlatformUpdate: "hesabı başarıyla güncellendi!",
-        errorPlatformUpdate: "Bağlantı ayarları kaydedilemedi.",
-        confirmPlatformDisconnect: "Bağlantıyı kesmek istediğinizden emin misiniz:",
-        successPlatformDisconnect: "bağlantı kesildi.",
         errorPasswordsMatch: "Yeni şifreler eşleşmiyor!",
         successPasswordChange: "Şifre başarıyla değiştirildi!",
         errorPasswordChange: "Mevcut şifre yanlış veya yeni şifre geçersiz.",
@@ -502,6 +474,10 @@ const translations = {
         faqA5: "Game DNA, en sevdiğiniz oyun türlerini gösteren görsel dağılım şemaları oluşturmak için oyun sürelerinizi analiz eden Gamelogd'a özel bir metrik sistemidir.",
         faqQ6: "Geliştirici iş ilanlarına nasıl başvurabilirim?",
         faqA6: "Geliştirici Merkezindeki (Dev Hub) aktif rollere göz atın. Profilinizdeki yetenek rozetleri gereksinimlerle eşleşiyorsa Başvur butonuna tıklayarak profilinizi paylaşabilirsiniz.",
+        faqCategoryAccount: "Hesap Desteği",
+        faqCategoryLibrary: "Kütüphane Eşitleme",
+        faqCategoryDna: "Oyun DNA'sı & Eşleştirme",
+        faqCategoryJob: "İş & Geliştirme Günlükleri",
         loadingSettings: "Ayarlar yükleniyor...",
         showBirthDateHint: "Doğum tarihinizi herkese açık profilinizde gösterin.",
         fontSizeSmall: "Küçük",
@@ -525,7 +501,7 @@ const translations = {
         helpCenter: "Centro de Ayuda",
         username: "Nombre de usuario",
         email: "Correo electrónico",
-        saveProfileChanges: "Guardar Cambios de Perfil",
+        saveProfileChanges: "Guardar Cambios",
         saving: "Guardando...",
         changePassword: "Cambiar Contraseña",
         dangerZone: "Zona de Peligro",
@@ -535,12 +511,7 @@ const translations = {
         connect: "Conectar",
         disconnect: "Desconectar",
         steamDesc: "Sincroniza tu biblioteca y logros de Steam.",
-        psnDesc: "Conecta tu cuenta de PSN.",
         xboxDesc: "Conecta tu cuenta de Xbox Live.",
-        twitchDesc: "Conecta tu cuenta de Twitch.",
-        epicDesc: "Sincroniza tu biblioteca de Epic Games.",
-        gogDesc: "Sincroniza tu biblioteca de GOG.com.",
-        eaDesc: "Sincroniza tu biblioteca de EA App.",
         privateProfile: "Perfil Privado",
         privateProfileDesc: "Solo los seguidores pueden ver tu perfil y actividad.",
         allowDms: "Permitir Mensajes Directos",
@@ -555,8 +526,6 @@ const translations = {
         newFollowersDesc: "Notificarme cuando alguien me siga.",
         mentions: "Menciones",
         mentionsDesc: "Notificarme cuando me mencionen en una publicación o comentario.",
-        jobAlerts: "Alertas de Empleo",
-        jobAlertsDesc: "Notificarme sobre nuevos roles de desarrollador que coincidan con mis habilidades.",
         language: "Idioma",
         fontSize: "Tamaño de Fuente",
         accentColor: "Color de Acento",
@@ -593,11 +562,6 @@ const translations = {
         verificationCodeRequired: "Ingresa el código de 6 dígitos",
         confirmEmailChange: "Confirmar",
         successEmailChange: "Correo electrónico actualizado correctamente.",
-        connectTitle: "Conectar",
-        gamerIdLabel: "ID de Jugador / Nombre de usuario",
-        connectModalPlaceholder: "Introduce tu ID...",
-        connectModalHelp: "Esto mostrará tu estado conectado en tu perfil. Las bibliotecas se sincronizan automáticamente.",
-        saveConnection: "Guardar Conexión",
         done: "Hecho",
         faqsTitle: "Preguntas Frecuentes",
         searchPlaceholder: "Buscar respuestas...",
@@ -625,10 +589,6 @@ const translations = {
         steamSuccess: "Steam conectado correctamente. Sincronización de biblioteca iniciada en segundo plano.",
         confirmUnblockTitle: "Desbloquear Usuario",
         confirmUnblockMsg: "¿Está seguro de que desea desbloquear a @{username}?",
-        successPlatformUpdate: "¡Actualizado con éxito!",
-        errorPlatformUpdate: "Error de configuración.",
-        confirmPlatformDisconnect: "¿Desconectar plataforma?",
-        successPlatformDisconnect: "Desconectado.",
         errorPasswordsMatch: "¡Las contraseñas no coinciden!",
         successPasswordChange: "¡Contraseña cambiada con éxito!",
         errorPasswordChange: "Contraseña incorrecta.",
@@ -664,6 +624,10 @@ const translations = {
         faqA5: "El DNA del Juego es una métrica personalizada que analiza tus tiempos de juego para generar gráficos visuales de tus géneros favoritos.",
         faqQ6: "¿Cómo postulo a trabajos de desarrollo?",
         faqA6: "Explora los roles activos en el Dev Hub. Si tus habilidades coinciden con los requisitos, haz clic en Aplicar para compartir tu perfil.",
+        faqCategoryAccount: "Soporte de Cuenta",
+        faqCategoryLibrary: "Sincronización de Biblioteca",
+        faqCategoryDna: "Game DNA y Coincidencias",
+        faqCategoryJob: "Trabajos y Devlogs",
         loadingSettings: "Cargando ajustes...",
         showBirthDateHint: "Muestra tu fecha de nacimiento en tu perfil público.",
         fontSizeSmall: "Pequeño",
@@ -697,12 +661,7 @@ const translations = {
         connect: "Connecter",
         disconnect: "Déconnecter",
         steamDesc: "Synchronisez votre bibliothèque Steam et vos succès.",
-        psnDesc: "Connectez votre compte PSN.",
         xboxDesc: "Connectez votre compte Xbox Live.",
-        twitchDesc: "Connectez votre compte Twitch.",
-        epicDesc: "Synchronisez votre bibliothèque Epic Games.",
-        gogDesc: "Synchronisez votre bibliothèque GOG.com.",
-        eaDesc: "Synchronisez votre bibliothèque EA App.",
         privateProfile: "Profil Privé",
         privateProfileDesc: "Seuls vos abonnés peuvent voir votre profil et votre activité.",
         allowDms: "Autoriser les Messages Directs",
@@ -717,8 +676,6 @@ const translations = {
         newFollowersDesc: "Me notifier quand quelqu'un me suit.",
         mentions: "Mentions",
         mentionsDesc: "Me notifier quand je suis mentionné dans un post ou un commentaire.",
-        jobAlerts: "Alertes d'emploi",
-        jobAlertsDesc: "Me notifier des nouveaux rôles de développeur correspondant à mes compétences.",
         language: "Langue",
         fontSize: "Taille de police",
         accentColor: "Couleur d'accentuation",
@@ -755,11 +712,6 @@ const translations = {
         verificationCodeRequired: "Entrez le code à 6 chiffres",
         confirmEmailChange: "Confirmer",
         successEmailChange: "Adresse e-mail mise à jour avec succès.",
-        connectTitle: "Connecter",
-        gamerIdLabel: "Identifiant / Nom d'utilisateur",
-        connectModalPlaceholder: "Entrez votre identifiant...",
-        connectModalHelp: "Cela affichera votre statut connecté sur votre profil.",
-        saveConnection: "Enregistrer la connexion",
         done: "Terminé",
         faqsTitle: "Questions Fréquemment Posées",
         searchPlaceholder: "Rechercher des réponses...",
@@ -787,10 +739,6 @@ const translations = {
         steamSuccess: "Steam connecté avec succès. Synchronisation de la bibliothèque démarrée en arrière-plan.",
         confirmUnblockTitle: "Débloquer l'utilisateur",
         confirmUnblockMsg: "Êtes-vous sûr de vouloir débloquer @{username} ?",
-        successPlatformUpdate: "Compte mis à jour avec succès !",
-        errorPlatformUpdate: "Échec de la configuration.",
-        confirmPlatformDisconnect: "Déconnecter la plateforme ?",
-        successPlatformDisconnect: "Déconnecté.",
         errorPasswordsMatch: "Les mots de passe ne correspondent pas !",
         successPasswordChange: "Mot de passe changé avec succès !",
         errorPasswordChange: "Mot de passe incorrect.",
@@ -826,6 +774,10 @@ const translations = {
         faqA5: "L'ADN du Jeu analyse vos temps de jeu synchronisés pour générer des graphiques montrant vos genres et mécaniques favoris.",
         faqQ6: "Comment postuler à des offres de développement ?",
         faqA6: "Parcourez les offres dans le Dev Hub. Si vos compétences correspondent, cliquez sur Postuler pour partager votre profil.",
+        faqCategoryAccount: "Support de compte",
+        faqCategoryLibrary: "Synchronisation de la bibliothèque",
+        faqCategoryDna: "ADN de jeu et correspondance",
+        faqCategoryJob: "Emplois et Devlogs",
         loadingSettings: "Chargement des paramètres...",
         showBirthDateHint: "Afficher votre date de naissance sur votre profil public.",
         fontSizeSmall: "Petit",
@@ -849,7 +801,7 @@ const translations = {
         helpCenter: "Hilfezentrum",
         username: "Benutzername",
         email: "E-Mail",
-        saveProfileChanges: "Profil speichern",
+        saveProfileChanges: "Änderungen speichern",
         saving: "Wird gespeichert...",
         changePassword: "Kennwort ändern",
         dangerZone: "Gefahrenzone",
@@ -859,12 +811,7 @@ const translations = {
         connect: "Verbinden",
         disconnect: "Verbindung trennen",
         steamDesc: "Synchronisieren Sie Ihre Steam-Bibliothek und Erfolge.",
-        psnDesc: "Verbinden Sie Ihr PSN-Konto.",
         xboxDesc: "Verbinden Sie Ihr Xbox Live-Konto.",
-        twitchDesc: "Verbinden Sie Ihr Twitch-Konto.",
-        epicDesc: "Synchronisieren Sie Ihre Epic Games-Bibliothek.",
-        gogDesc: "Synchronisieren Sie Ihre GOG.com-Bibliothek.",
-        eaDesc: "Synchronisieren Sie Ihre EA App-Bibliothek.",
         privateProfile: "Privates Profil",
         privateProfileDesc: "Nur Follower können Ihr Profil und Ihre Aktivitäten sehen.",
         allowDms: "Direktnachrichten erlauben",
@@ -879,8 +826,6 @@ const translations = {
         newFollowersDesc: "Benachrichtigen, wenn mir jemand folgt.",
         mentions: "Erwähnungen",
         mentionsDesc: "Benachrichtigen, wenn ich in einem Beitrag oder Kommentar erwähnt werde.",
-        jobAlerts: "Job-Benachrichtigungen",
-        jobAlertsDesc: "Benachrichtigen über neue Entwicklerrollen, die meinen Fähigkeiten entsprechen.",
         language: "Sprache",
         fontSize: "Schriftgröße",
         accentColor: "Akzentfarbe",
@@ -917,11 +862,6 @@ const translations = {
         verificationCodeRequired: "Gib den 6-stelligen Code ein",
         confirmEmailChange: "Bestätigen",
         successEmailChange: "E-Mail-Adresse erfolgreich aktualisiert.",
-        connectTitle: "Verbinden",
-        gamerIdLabel: "Gamer ID / Benutzername",
-        connectModalPlaceholder: "Geben Sie Ihre ID ein...",
-        connectModalHelp: "Dies zeigt Ihren Verbindungsstatus in Ihrem Profil an.",
-        saveConnection: "Verbindung speichern",
         done: "Fertig",
         faqsTitle: "Häufig Gestellte Fragen",
         searchPlaceholder: "Antworten durchsuchen...",
@@ -949,10 +889,6 @@ const translations = {
         steamSuccess: "Steam erfolgreich verbunden. Bibliothekssynchronisierung im Hintergrund gestartet.",
         confirmUnblockTitle: "Benutzer entsperren",
         confirmUnblockMsg: "Sind Sie sicher, dass Sie @{username} entsperren möchten?",
-        successPlatformUpdate: "Konto erfolgreich aktualisiert!",
-        errorPlatformUpdate: "Konfigurationsfehler.",
-        confirmPlatformDisconnect: "Verbindung trennen für",
-        successPlatformDisconnect: "getrennt.",
         errorPasswordsMatch: "Passwörter stimmen nicht überein!",
         successPasswordChange: "Passwort erfolgreich geändert!",
         errorPasswordChange: "Falsches Passwort.",
@@ -988,6 +924,10 @@ const translations = {
         faqA5: "Game DNA analysiert Ihre Spielzeiten, um visuelle Diagramme zu erstellen, die Ihre bevorzugten Genres und Spielmechaniken zeigen.",
         faqQ6: "Wie bewerbe ich mich auf Entwickler-Jobs?",
         faqA6: "Durchsuchen Sie offene Stellen im Dev Hub. Wenn Ihre Fähigkeiten passen, klicken Sie auf Bewerben, um Ihr Profil zu teilen.",
+        faqCategoryAccount: "Kontosupport",
+        faqCategoryLibrary: "Bibliothekssynchronisierung",
+        faqCategoryDna: "Spiel-DNA & Matching",
+        faqCategoryJob: "Jobs & Devlogs",
         loadingSettings: "Einstellungen werden geladen...",
         showBirthDateHint: "Zeige dein Geburtsdatum in deinem öffentlichen Profil.",
         fontSizeSmall: "Klein",
@@ -1032,7 +972,7 @@ const FAQS_DATA = [
         questionKey: 'faqQ6',
         answerKey: 'faqA6'
     }
-];
+] as const;
 
 export default function SettingsPage() {
     const { t } = useGlobalTranslation();
@@ -1075,14 +1015,8 @@ function SettingsContent() {
         matureContent: false,
         newFollowers: true,
         mentions: true,
-        jobAlerts: true,
         connected_accounts: {
-            psn: { connected: false, username: '' },
-            xbox: { connected: false, username: '' },
-            twitch: { connected: false, username: '' },
-            epic: { connected: false, username: '' },
-            gog: { connected: false, username: '' },
-            ea: { connected: false, username: '' }
+            xbox: { connected: false, username: '' }
         }
     });
 
@@ -1168,6 +1102,21 @@ function SettingsContent() {
 
     const [realName, setRealName] = useState('');
     const [bio, setBio] = useState('');
+    const bioRef = useRef<HTMLTextAreaElement>(null);
+
+    // Mobile's bio field starts single-line and grows with content, matching the
+    // mobile app's TextInput (which auto-sizes with no fixed height); desktop keeps
+    // its original fixed rows={4} box untouched.
+    useEffect(() => {
+        if (!bioRef.current) return;
+        if (isMobile) {
+            bioRef.current.style.height = 'auto';
+            bioRef.current.style.height = `${bioRef.current.scrollHeight}px`;
+        } else {
+            bioRef.current.style.height = '';
+        }
+    }, [bio, isMobile]);
+
     const [location, setLocation] = useState('');
     const [phoneNumber, setPhoneNumber] = useState('');
     const [gender, setGender] = useState('Prefer not to say');
@@ -1207,9 +1156,6 @@ function SettingsContent() {
     const [reportProblemOpen, setReportProblemOpen] = useState(false);
     const [faqsOpen, setFaqsOpen] = useState(false);
     const [resourceModal, setResourceModal] = useState<{ title: string; content: string } | null>(null);
-    const [connectionModalOpen, setConnectionModalOpen] = useState(false);
-    const [connectingPlatform, setConnectingPlatform] = useState<{ id: string; name: string } | null>(null);
-    const [connectedUsernameInput, setConnectedUsernameInput] = useState('');
 
     // Password fields
     const [currentPassword, setCurrentPassword] = useState('');
@@ -1235,31 +1181,26 @@ function SettingsContent() {
     const [selectedFaqCategory, setSelectedFaqCategory] = useState('All');
     const [expandedFaqIndex, setExpandedFaqIndex] = useState<number | null>(null);
 
-    // FAQ specific translations dynamically resolved
-    const getFaqTranslations = (faq: typeof FAQS_DATA[0]) => {
-        const trFaqs: Record<string, Record<string, { category: string; question: string; answer: string }>> = {
-            English: {
-                account: { category: "Account Support", question: "How do I change my password?", answer: "You can change your password under the \"My Account\" tab by clicking the \"Change Password\" button, entering your current password, and specifying a new secure password." },
-                library: { category: "Library Syncing", question: "How do I sync my Steam games?", answer: "Navigate to \"Connected Accounts\", find the Steam card, enter your Steam ID 64, and click \"Sync\". Your public games list will be fetched and updated in your Library." },
-                dna: { category: "Game DNA & Matching", question: "What is Game DNA?", answer: "Game DNA is an automated analysis of your gaming preferences based on your playtime and genres in your synced library. It helps us recommend relevant games and developer roles to you." },
-                job: { category: "Job & Devlogs", question: "How do I create a Devlog?", answer: "To post a Devlog, you must first create a Project under the Projects tab on the homepage, then you will be able to share updates and devlogs with your followers." }
-            },
-            Turkish: {
-                account: { category: "Hesap Desteği", question: "Şifremi nasıl değiştiririm?", answer: "Şifrenizi \"Hesabım\" sekmesi altından \"Şifreyi Değiştir\" butonuna tıklayıp, mevcut şifrenizi girerek ve yeni bir güvenli şifre belirleyerek değiştirebilirsiniz." },
-                library: { category: "Kütüphane Eşitleme", question: "Steam oyunlarımı nasıl senkronize ederim?", answer: "\"Bağlı Hesaplar\" sekmesine gidip Steam kartını bulun, Steam ID 64 bilginizi girin ve \"Eşitle\" butonuna tıklayın. Herkese açık oyun listeniz çekilecek ve Kütüphaneniz güncellenecektir." },
-                dna: { category: "Oyun DNA'sı & Eşleştirme", question: "Oyun DNA'sı nedir?", answer: "Oyun DNA'sı, senkronize edilmiş kütüphanenizdeki oyun süreleriniz ve türlerinize dayalı olarak oyun tercihlerinizin otomatik bir analizidir. Size uygun oyunlar ve geliştirici rolleri önermemize yardımcı olur." },
-                job: { category: "İş & Geliştirme Günlükleri", question: "Nasıl Devlog oluştururum?", answer: "Bir Devlog göndermek için öncelikle ana sayfadaki Projeler sekmesi altında bir Proje oluşturmalısınız, ardından takipçilerinizle güncellemeler ve devloglar paylaşabilirsiniz." }
-            },
-            Spanish: {
-                account: { category: "Soporte de Cuenta", question: "¿Cómo cambio mi contraseña?", answer: "Puede cambiar su contraseña en la pestaña \"Mi Cuenta\" haciendo clic en \"Cambiar Contraseña\", ingresando su contraseña actual y especificando una nueva contraseña segura." },
-                library: { category: "Sincronización de Biblioteca", question: "¿Cómo sincronizo mis juegos de Steam?", answer: "Vaya a \"Cuentas Conectadas\", busque la tarjeta de Steam, ingrese su Steam ID 64 y haga clic en \"Sincronizar\". Su lista de juegos públicos se actualizará en su Biblioteca." },
-                dna: { category: "Game DNA", question: "¿Qué es Game DNA?", answer: "Game DNA es un análisis automatizado de sus preferencias de juego según su tiempo de juego y géneros en su biblioteca sincronizada." },
-                job: { category: "Trabajos y Devlogs", question: "¿Cómo creo un Devlog?", answer: "Para publicar un Devlog, primero debe crear un Proyecto bajo la pestaña Proyectos en la página de inicio." }
-            }
+    // Each FAQS_DATA item already carries its own questionKey/answerKey (t()-translated,
+    // 5 languages) — this used to ignore both and return one hardcoded-English-text
+    // entry per categoryKey instead (a leftover from before per-item keys existed),
+    // which meant two 'account' FAQs (or two 'library' ones) rendered as literal
+    // duplicates and the username-change/synced-games-missing questions never showed
+    // at all. Also previously missing French/German data entirely (silently fell back
+    // to English). Fixed to resolve each item's own text, with a small category-label
+    // map for the filter pills.
+    const getFaqTranslations = (faq: typeof FAQS_DATA[number]) => {
+        const categoryLabels: Record<string, string> = {
+            account: t('faqCategoryAccount'),
+            library: t('faqCategoryLibrary'),
+            dna: t('faqCategoryDna'),
+            job: t('faqCategoryJob'),
         };
-
-        const activeDict = trFaqs[displaySettings.language] || trFaqs.English;
-        return activeDict[faq.categoryKey] || trFaqs.English[faq.categoryKey];
+        return {
+            category: categoryLabels[faq.categoryKey],
+            question: t(faq.questionKey),
+            answer: t(faq.answerKey),
+        };
     };
 
     // Sync preferences with user details on load
@@ -1490,77 +1431,6 @@ function SettingsContent() {
 
 
 
-    const handleConnectPlatform = (platformId: string, platformName: string) => {
-        setConnectingPlatform({ id: platformId, name: platformName });
-        const existing = settings.connected_accounts[platformId as keyof typeof settings.connected_accounts];
-        setConnectedUsernameInput(existing?.username || '');
-        setConnectionModalOpen(true);
-    };
-
-    const handleSaveConnection = async () => {
-        if (!connectingPlatform) return;
-        const platformId = connectingPlatform.id;
-        
-        const updatedConnected = {
-            ...settings.connected_accounts,
-            [platformId]: {
-                connected: !!connectedUsernameInput.trim(),
-                username: connectedUsernameInput.trim()
-            }
-        };
-
-        const updatedSettings = {
-            ...settings,
-            connected_accounts: updatedConnected
-        };
-
-        setSettings(updatedSettings as any);
-        setConnectionModalOpen(false);
-
-        try {
-            const res = await api.patch('/users/me/', { settings: updatedSettings });
-            updateUser(res.data);
-            toast.success(`${connectingPlatform.name} ${t('successPlatformUpdate')}`);
-        } catch (error) {
-            console.error(`Failed to connect to ${connectingPlatform.name}:`, error);
-            toast.error(t('errorPlatformUpdate'));
-        }
-    };
-
-    const handleDisconnectPlatform = (platformId: string, platformName: string) => {
-        setConfirmModalConfig({
-            title: displaySettings.language === 'Turkish' ? 'Bağlantıyı Kes' : 'Disconnect Platform',
-            message: `${t('confirmPlatformDisconnect')} ${platformName}?`,
-            confirmText: displaySettings.language === 'Turkish' ? 'Bağlantıyı Kes' : 'Disconnect',
-            isDanger: true,
-            onConfirm: async () => {
-                const updatedConnected = {
-                    ...settings.connected_accounts,
-                    [platformId]: {
-                        connected: false,
-                        username: ''
-                    }
-                };
-
-                const updatedSettings = {
-                    ...settings,
-                    connected_accounts: updatedConnected
-                };
-
-                setSettings(updatedSettings as any);
-
-                try {
-                    const res = await api.patch('/users/me/', { settings: updatedSettings });
-                    updateUser(res.data);
-                    toast.success(`${platformName} ${t('successPlatformDisconnect')}`);
-                } catch (error) {
-                    console.error(`Failed to disconnect ${platformName}:`, error);
-                }
-            }
-        });
-        setIsConfirmModalOpen(true);
-    };
-
     const handleChangePassword = async (e: React.FormEvent) => {
         e.preventDefault();
         if (newPassword !== confirmPassword) {
@@ -1749,7 +1619,10 @@ function SettingsContent() {
         { id: 'help', label: t('helpCenter'), icon: HelpCircle },
     ];
 
-    const filteredFaqs = FAQS_DATA.map(faq => getFaqTranslations(faq)).filter(faq => {
+    // 'job' is hidden (not removed) — Dev Hub job applications aren't live anywhere yet,
+    // same reasoning as removing the Job Alerts notification toggle; re-enable by
+    // dropping this filter once that feature actually ships.
+    const filteredFaqs = FAQS_DATA.filter(faq => faq.categoryKey !== 'job').map(faq => getFaqTranslations(faq)).filter(faq => {
         const matchesSearch = faq.question.toLowerCase().includes(faqQuery.toLowerCase()) || 
                               faq.answer.toLowerCase().includes(faqQuery.toLowerCase());
         const matchesCategory = selectedFaqCategory === 'All' || faq.category === selectedFaqCategory;
@@ -1757,12 +1630,19 @@ function SettingsContent() {
     });
 
     return (
-        <div className={`min-h-screen bg-zinc-950 text-white font-sans ${activeColor.selection}`}>
+        <div className={`min-h-dvh bg-zinc-950 text-white font-sans ${activeColor.selection}`}>
             <Navbar />
 
             <main className="w-full mx-auto lg:max-w-[64rem] xl:max-w-[80rem] 2xl:max-w-[96rem] px-4 py-8">
                 <div className="max-w-6xl mx-auto">
-                    <h1 className="text-3xl font-bold mb-8">{t('settings')}</h1>
+                    {/* Hidden on mobile once a category is drilled into — that category's
+                        own back-button row (below) already shows a title there, so this
+                        outer page title would otherwise be a redundant second "Settings"
+                        heading above it. Mobile category list and desktop (always both
+                        columns) keep it. */}
+                    {!(isMobile && hasTabParam) && (
+                        <h1 className="text-3xl font-bold mb-8">{t('settings')}</h1>
+                    )}
 
                     <div className="flex flex-col lg:flex-row gap-8">
                         {/* Left Sidebar - Navigation. On mobile this is the whole screen
@@ -1791,14 +1671,35 @@ function SettingsContent() {
                         )}
 
                         {/* Right Content - Settings Forms */}
+                        {/* The card chrome below (bg/border/rounded/padding) is desktop-only
+                            now — it exists there to visually separate this column from the
+                            sidebar list beside it. Mobile's drill-down has no sidebar competing
+                            for attention (it's a full-screen single column, same as the mobile
+                            app's own settings screens, which have no such wrapper either), so
+                            content there sits directly on the page background with just
+                            `main`'s own px-4, instead of double-padding inside another box. */}
                         {(!isMobile || hasTabParam) && (
-                        <div className="w-full lg:w-3/4 bg-zinc-900 rounded-2xl border border-zinc-800 p-6 lg:p-8 min-h-[500px]">
+                        <div className={`w-full lg:w-3/4 lg:bg-zinc-900 lg:rounded-2xl lg:border lg:border-zinc-800 p-0 lg:p-8 lg:min-h-[500px] ${isMobile ? 'pt-12' : ''}`}>
                             {isMobile && (
+                                // Doubles as the page's own title now — each category used to
+                                // ALSO render its own separate h2 right below this, repeating
+                                // the exact same label. Styled big/bold/white (not the original
+                                // small zinc-400 "back link" look) so it can stand in for that
+                                // title directly. `fixed` (not `sticky`) below the sticky Navbar
+                                // (h-16/top-0/z-50) so it has a permanently constant position on
+                                // screen, with no transition/catch-up as scroll starts — matching
+                                // the mobile app exactly, where this header sits outside the
+                                // scroll view entirely and never moves at all. pt-6 mirrors
+                                // SettingsCategoryHeader's own pt-6; pb-6 makes this bar's own
+                                // solid background taller below the text too — on mobile that
+                                // whole area (pt-6+text+mb-6) sits outside the scroll view and
+                                // so never shows scrolled content peeking through under the
+                                // title, which a slimmer fixed bar here would.
                                 <button
                                     onClick={goBackToCategoryList}
-                                    className="flex items-center gap-2 text-zinc-400 hover:text-white mb-6 -mt-1 font-medium transition-colors"
+                                    className="fixed top-16 inset-x-0 z-40 flex items-center gap-2 bg-zinc-950 px-4 pt-6 pb-6 text-2xl font-bold text-white transition-colors hover:text-zinc-200"
                                 >
-                                    <ChevronLeft className="h-5 w-5" />
+                                    <ChevronLeft className="h-6 w-6" />
                                     {categories.find(c => c.id === activeTab)?.label}
                                 </button>
                             )}
@@ -1806,7 +1707,7 @@ function SettingsContent() {
                             {/* My Account */}
                             {activeTab === 'account' && (
                                 <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
-                                    <h2 className="text-2xl font-bold mb-6">{t('myAccount')}</h2>
+                                    <h2 className="text-2xl font-bold mb-6 hidden lg:block">{t('myAccount')}</h2>
 
                                     <div className="space-y-4 max-w-md">
                                         <div className="space-y-2">
@@ -1825,7 +1726,7 @@ function SettingsContent() {
                                                     type="email"
                                                     value={email}
                                                     disabled
-                                                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-4 py-3 text-zinc-400 focus:outline-none cursor-not-allowed opacity-80"
+                                                    className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-4 py-3 text-zinc-400 focus:outline-none cursor-not-allowed opacity-80"
                                                 />
                                                 <button
                                                     type="button"
@@ -1848,10 +1749,11 @@ function SettingsContent() {
                                         <div className="space-y-2">
                                             <label className="text-sm font-bold text-zinc-400 uppercase tracking-wider">{t('bio')}</label>
                                             <textarea
+                                                ref={bioRef}
                                                 value={bio}
                                                 onChange={(e) => setBio(e.target.value)}
-                                                rows={4}
-                                                className={`w-full bg-zinc-950 border border-zinc-800 rounded-lg px-4 py-3 text-white focus:outline-none ${activeColor.borderFocus} focus:ring-1 ${activeColor.ring} transition-all resize-none`}
+                                                rows={isMobile ? 1 : 4}
+                                                className={`w-full bg-zinc-950 border border-zinc-800 rounded-lg px-4 py-3 text-white focus:outline-none ${activeColor.borderFocus} focus:ring-1 ${activeColor.ring} transition-all resize-none ${isMobile ? 'overflow-hidden' : ''}`}
                                             />
                                         </div>
                                         <div className="space-y-2">
@@ -1899,7 +1801,7 @@ function SettingsContent() {
                                                 className={`w-full bg-zinc-950 border border-zinc-800 rounded-lg px-4 py-3 text-white focus:outline-none ${activeColor.borderFocus} focus:ring-1 ${activeColor.ring} transition-all`}
                                             />
                                         </div>
-                                        <div className="flex items-center justify-between py-2 border-b border-zinc-800/50">
+                                        <div className="flex items-center justify-between py-2">
                                             <div>
                                                 <div className="font-bold text-sm text-zinc-400 uppercase tracking-wider">{t('showBirthDate')}</div>
                                                 <div className="text-xs text-zinc-500">{t('showBirthDateHint')}</div>
@@ -1912,82 +1814,81 @@ function SettingsContent() {
                                         </div>
                                         <div className="space-y-3 py-2">
                                             <label className="text-sm font-bold text-zinc-400 uppercase tracking-wider block">{t('roles')}</label>
-                                            <div className="grid grid-cols-3 gap-2">
-                                                <label className="flex items-center gap-3 p-3 bg-zinc-950 border border-zinc-800 rounded-lg cursor-pointer hover:bg-zinc-900 transition-colors select-none">
-                                                    <input 
-                                                        type="checkbox" 
-                                                        checked={isGamer} 
+                                            <div className="grid grid-cols-3 gap-2 min-w-0">
+                                                <label className="flex min-w-0 items-center gap-2 p-2 sm:gap-3 sm:p-3 bg-zinc-950 border border-zinc-800 rounded-lg cursor-pointer hover:bg-zinc-900 transition-colors select-none">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={isGamer}
                                                         onChange={(e) => setIsGamer(e.target.checked)} 
                                                         className="sr-only"
                                                     />
-                                                    <div className={`h-5 w-5 rounded border flex items-center justify-center transition-all ${
+                                                    <div className={`h-5 w-5 shrink-0 rounded border flex items-center justify-center transition-all ${
                                                         isGamer 
                                                             ? `${activeColor.bg} border-transparent text-white` 
                                                             : 'border-zinc-800 bg-zinc-950 hover:border-zinc-700'
                                                     }`}>
                                                         {isGamer && <Check className="h-3 w-3 stroke-[3]" />}
                                                     </div>
-                                                    <span className="text-sm font-medium">{t('gamer')}</span>
+                                                    <span className="text-sm font-medium truncate">{t('gamer')}</span>
                                                 </label>
-                                                <label className="flex items-center gap-3 p-3 bg-zinc-950 border border-zinc-800 rounded-lg cursor-pointer hover:bg-zinc-900 transition-colors select-none">
-                                                    <input 
-                                                        type="checkbox" 
-                                                        checked={isDeveloper} 
+                                                <label className="flex min-w-0 items-center gap-2 p-2 sm:gap-3 sm:p-3 bg-zinc-950 border border-zinc-800 rounded-lg cursor-pointer hover:bg-zinc-900 transition-colors select-none">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={isDeveloper}
                                                         onChange={(e) => setIsDeveloper(e.target.checked)} 
                                                         className="sr-only"
                                                     />
-                                                    <div className={`h-5 w-5 rounded border flex items-center justify-center transition-all ${
+                                                    <div className={`h-5 w-5 shrink-0 rounded border flex items-center justify-center transition-all ${
                                                         isDeveloper 
                                                             ? `${activeColor.bg} border-transparent text-white` 
                                                             : 'border-zinc-800 bg-zinc-950 hover:border-zinc-700'
                                                     }`}>
                                                         {isDeveloper && <Check className="h-3 w-3 stroke-[3]" />}
                                                     </div>
-                                                    <span className="text-sm font-medium">{t('developer')}</span>
+                                                    <span className="text-sm font-medium truncate">{t('developer')}</span>
                                                 </label>
-                                                <label className="flex items-center gap-3 p-3 bg-zinc-950 border border-zinc-800 rounded-lg cursor-pointer hover:bg-zinc-900 transition-colors select-none">
-                                                    <input 
-                                                        type="checkbox" 
-                                                        checked={isInvestor} 
+                                                <label className="flex min-w-0 items-center gap-2 p-2 sm:gap-3 sm:p-3 bg-zinc-950 border border-zinc-800 rounded-lg cursor-pointer hover:bg-zinc-900 transition-colors select-none">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={isInvestor}
                                                         onChange={(e) => setIsInvestor(e.target.checked)} 
                                                         className="sr-only"
                                                     />
-                                                    <div className={`h-5 w-5 rounded border flex items-center justify-center transition-all ${
+                                                    <div className={`h-5 w-5 shrink-0 rounded border flex items-center justify-center transition-all ${
                                                         isInvestor 
                                                             ? `${activeColor.bg} border-transparent text-white` 
                                                             : 'border-zinc-800 bg-zinc-950 hover:border-zinc-700'
                                                     }`}>
                                                         {isInvestor && <Check className="h-3 w-3 stroke-[3]" />}
                                                     </div>
-                                                    <span className="text-sm font-medium">{t('investor')}</span>
+                                                    <span className="text-sm font-medium truncate">{t('investor')}</span>
                                                 </label>
                                             </div>
                                         </div>
 
-                                        <button
-                                            onClick={handleSaveProfile}
-                                            disabled={isSavingProfile}
-                                            className={`px-6 py-3 ${activeColor.bg} ${activeColor.hover} text-white font-medium rounded-lg transition-colors flex items-center gap-2`}
-                                        >
-                                            {isSavingProfile ? (
-                                                <>
-                                                    <Loader2 className="h-4 w-4 animate-spin" />
-                                                    <span>{t('saving')}</span>
-                                                </>
-                                            ) : (
-                                                <span>{t('saveProfileChanges')}</span>
-                                            )}
-                                        </button>
-                                    </div>
-
-                                    <div className="pt-6 border-t border-zinc-800">
-                                        <button 
-                                            onClick={() => setChangePasswordOpen(true)}
-                                            className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-lg font-medium transition-colors flex items-center gap-2"
-                                        >
-                                            <Lock className="h-4 w-4" />
-                                            {t('changePassword')}
-                                        </button>
+                                        <div className="flex items-center justify-between">
+                                            <button
+                                                onClick={() => setChangePasswordOpen(true)}
+                                                className="px-4 py-3 bg-zinc-800 hover:bg-zinc-700 text-white rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
+                                            >
+                                                <Lock className="h-4 w-4" />
+                                                {t('changePassword')}
+                                            </button>
+                                            <button
+                                                onClick={handleSaveProfile}
+                                                disabled={isSavingProfile}
+                                                className={`px-6 py-3 ${activeColor.bg} ${activeColor.hover} text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-2`}
+                                            >
+                                                {isSavingProfile ? (
+                                                    <>
+                                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                                        <span>{t('saving')}</span>
+                                                    </>
+                                                ) : (
+                                                    <span>{t('saveProfileChanges')}</span>
+                                                )}
+                                            </button>
+                                        </div>
                                     </div>
 
                                     <div className="pt-6 border-t border-zinc-800">
@@ -2007,7 +1908,7 @@ function SettingsContent() {
                             {/* Connected Accounts */}
                             {activeTab === 'connected' && (
                                 <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
-                                    <h2 className="text-2xl font-bold mb-6">{t('connectedAccounts')}</h2>
+                                    {!isMobile && <h2 className="text-2xl font-bold mb-6">{t('connectedAccounts')}</h2>}
                                     <p className="text-zinc-400 mb-6">{t('connectedAccountsDesc')}</p>
 
                                     <div className="space-y-4">
@@ -2016,7 +1917,7 @@ function SettingsContent() {
                                             { id: 'xbox', name: 'Xbox Live', icon: Gamepad2, connected: !!user?.xbox_gamertag, color: 'text-green-500', description: t('xboxDesc') },
                                         ].map((platform) => {
                                             const isSteam = platform.id === 'steam';
-                                            const connUsername = isSteam ? user?.steam_id : (platform.id === 'xbox' ? user?.xbox_gamertag : (settings.connected_accounts[platform.id as keyof typeof settings.connected_accounts] as any)?.username);
+                                            const connUsername = isSteam ? user?.steam_id : user?.xbox_gamertag;
                                             
                                             return (
                                                 <div key={platform.id} className="flex flex-col p-4 bg-zinc-950 border border-zinc-800 rounded-xl">
@@ -2047,17 +1948,11 @@ function SettingsContent() {
                                                                     } else {
                                                                         handleSteamConnect();
                                                                     }
-                                                                } else if (platform.id === 'xbox') {
+                                                                } else {
                                                                     if (platform.connected) {
                                                                         handleXboxDisconnect();
                                                                     } else {
                                                                         handleXboxConnect();
-                                                                    }
-                                                                } else {
-                                                                    if (platform.connected) {
-                                                                        handleDisconnectPlatform(platform.id, platform.name);
-                                                                    } else {
-                                                                        handleConnectPlatform(platform.id, platform.name);
                                                                     }
                                                                 }
                                                             }}
@@ -2079,7 +1974,7 @@ function SettingsContent() {
                             {/* Privacy & Safety */}
                             {activeTab === 'privacy' && (
                                 <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
-                                    <h2 className="text-2xl font-bold mb-6">{t('privacySafety')}</h2>
+                                    {!isMobile && <h2 className="text-2xl font-bold mb-6">{t('privacySafety')}</h2>}
 
                                     <div className="space-y-6">
                                         <div className="flex items-center justify-between">
@@ -2125,7 +2020,7 @@ function SettingsContent() {
                             {/* Content Preferences */}
                             {activeTab === 'content' && (
                                 <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
-                                    <h2 className="text-2xl font-bold mb-6">{t('contentPreferences')}</h2>
+                                    {!isMobile && <h2 className="text-2xl font-bold mb-6">{t('contentPreferences')}</h2>}
 
                                     <div className="space-y-6">
                                         <div className="flex items-center justify-between">
@@ -2158,7 +2053,7 @@ function SettingsContent() {
                             {/* Notifications */}
                             {activeTab === 'notifications' && (
                                 <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
-                                    <h2 className="text-2xl font-bold mb-6">{t('notifications')}</h2>
+                                    {!isMobile && <h2 className="text-2xl font-bold mb-6">{t('notifications')}</h2>}
 
                                     <div className="space-y-6">
                                         <div className="flex items-center justify-between">
@@ -2185,17 +2080,6 @@ function SettingsContent() {
                                             />
                                         </div>
 
-                                        <div className={`flex items-center justify-between p-4 ${activeColor.bgLight} border ${activeColor.borderAccent} rounded-xl`}>
-                                            <div>
-                                                <div className={`font-bold mb-1 ${activeColor.text}`}>{t('jobAlerts')}</div>
-                                                <div className="text-sm text-zinc-400">{t('jobAlertsDesc')}</div>
-                                            </div>
-                                            <Switch 
-                                                checked={settings.jobAlerts} 
-                                                onChange={() => handleToggle('jobAlerts')} 
-                                                activeBgClass={activeColor.switchBg}
-                                            />
-                                        </div>
                                     </div>
                                 </div>
                             )}
@@ -2203,7 +2087,7 @@ function SettingsContent() {
                             {/* Display & Languages */}
                             {activeTab === 'display' && (
                                 <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
-                                    <h2 className="text-2xl font-bold mb-6">{t('displayLanguages')}</h2>
+                                    {!isMobile && <h2 className="text-2xl font-bold mb-6">{t('displayLanguages')}</h2>}
 
                                     <div className="space-y-8">
                                         {/* Language */}
@@ -2258,7 +2142,7 @@ function SettingsContent() {
                             {/* Additional Resources */}
                             {activeTab === 'resources' && (
                                 <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
-                                    <h2 className="text-2xl font-bold mb-6">{t('additionalResources')}</h2>
+                                    {!isMobile && <h2 className="text-2xl font-bold mb-6">{t('additionalResources')}</h2>}
 
                                     <div className="space-y-2">
                                         {[
@@ -2287,7 +2171,7 @@ function SettingsContent() {
                             {/* Help Center */}
                             {activeTab === 'help' && (
                                 <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
-                                    <h2 className="text-2xl font-bold mb-6">{t('helpCenter')}</h2>
+                                    {!isMobile && <h2 className="text-2xl font-bold mb-6">{t('helpCenter')}</h2>}
 
                                     <div className="grid grid-cols-1 gap-4">
                                         <button 
@@ -2336,7 +2220,7 @@ function SettingsContent() {
                             {activeTab === 'blocked' && (
                                 <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
                                     <div>
-                                        <h2 className="text-2xl font-bold mb-2">{t('blockedUsersTitle')}</h2>
+                                        <h2 className="text-2xl font-bold mb-2 hidden lg:block">{t('blockedUsersTitle')}</h2>
                                         <p className="text-zinc-400 text-sm">
                                             {t('blockedUsersDesc')}
                                         </p>
@@ -2397,17 +2281,19 @@ function SettingsContent() {
             {/* Change Password Modal */}
             {changePasswordOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl relative animate-in zoom-in-95 duration-200">
-                        <button 
-                            onClick={() => setChangePasswordOpen(false)}
-                            className="absolute top-4 right-4 text-zinc-400 hover:text-white transition-colors"
-                        >
-                            <X className="h-5 w-5" />
-                        </button>
-                        <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                            <Lock className={activeColor.text} />
-                            {t('changePassword')}
-                        </h3>
+                    <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+                        <div className="flex items-center justify-between mb-4">
+                            <h3 className="text-xl font-bold flex items-center gap-2">
+                                <Lock className={activeColor.text} />
+                                {t('changePassword')}
+                            </h3>
+                            <button
+                                onClick={() => setChangePasswordOpen(false)}
+                                className="text-zinc-400 hover:text-white transition-colors"
+                            >
+                                <X className="h-5 w-5" />
+                            </button>
+                        </div>
                         <form onSubmit={handleChangePassword} className="space-y-4">
                             <div className="space-y-1">
                                 <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">{t('currentPassword')}</label>
@@ -2464,21 +2350,23 @@ function SettingsContent() {
             {/* Delete Account Confirmation Modal */}
             {deleteAccountOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="w-full max-w-md bg-zinc-900 border border-red-500/20 rounded-2xl p-6 shadow-2xl relative animate-in zoom-in-95 duration-200">
-                        <button
-                            onClick={() => {
-                                setDeleteAccountOpen(false);
-                                setDeleteAccountPassword('');
-                                setDeleteAccountError('');
-                            }}
-                            className="absolute top-4 right-4 text-zinc-400 hover:text-white transition-colors"
-                        >
-                            <X className="h-5 w-5" />
-                        </button>
-                        <h3 className="text-xl font-bold mb-2 flex items-center gap-2 text-red-500">
-                            <AlertTriangle />
-                            {t('deleteAccountConfirmTitle')}
-                        </h3>
+                    <div className="w-full max-w-md bg-zinc-900 border border-red-500/20 rounded-2xl p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+                        <div className="flex items-start justify-between gap-2 mb-2">
+                            <h3 className="text-xl font-bold flex items-center gap-2 text-red-500">
+                                <AlertTriangle />
+                                {t('deleteAccountConfirmTitle')}
+                            </h3>
+                            <button
+                                onClick={() => {
+                                    setDeleteAccountOpen(false);
+                                    setDeleteAccountPassword('');
+                                    setDeleteAccountError('');
+                                }}
+                                className="text-zinc-400 hover:text-white transition-colors flex-shrink-0"
+                            >
+                                <X className="h-5 w-5" />
+                            </button>
+                        </div>
                         <p className="text-zinc-400 text-sm mb-4 leading-relaxed">
                             {t('deleteAccountConfirmDesc')}
                         </p>
@@ -2527,17 +2415,19 @@ function SettingsContent() {
             {/* Change Email Modal */}
             {changeEmailOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl relative animate-in zoom-in-95 duration-200">
-                        <button
-                            onClick={closeChangeEmailModal}
-                            className="absolute top-4 right-4 text-zinc-400 hover:text-white transition-colors"
-                        >
-                            <X className="h-5 w-5" />
-                        </button>
-                        <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                            <Mail className={activeColor.text} />
-                            {t('changeEmail')}
-                        </h3>
+                    <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+                        <div className="flex items-center justify-between mb-4">
+                            <h3 className="text-xl font-bold flex items-center gap-2">
+                                <Mail className={activeColor.text} />
+                                {t('changeEmail')}
+                            </h3>
+                            <button
+                                onClick={closeChangeEmailModal}
+                                className="text-zinc-400 hover:text-white transition-colors"
+                            >
+                                <X className="h-5 w-5" />
+                            </button>
+                        </div>
 
                         {changeEmailStep === 'input' ? (
                             <div className="space-y-4">
@@ -2613,53 +2503,6 @@ function SettingsContent() {
                 </div>
             )}
 
-            {/* Connected Account Configuration Modal */}
-            {connectionModalOpen && connectingPlatform && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl relative animate-in zoom-in-95 duration-200">
-                        <button 
-                            onClick={() => setConnectionModalOpen(false)}
-                            className="absolute top-4 right-4 text-zinc-400 hover:text-white transition-colors"
-                        >
-                            <X className="h-5 w-5" />
-                        </button>
-                        <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                            <Monitor className={activeColor.text} />
-                            {t('connectTitle')} {connectingPlatform.name}
-                        </h3>
-                        <div className="space-y-4">
-                            <div className="space-y-1">
-                                <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">{connectingPlatform.name} {t('gamerIdLabel')}</label>
-                                <input 
-                                    type="text" 
-                                    value={connectedUsernameInput}
-                                    onChange={(e) => setConnectedUsernameInput(e.target.value)}
-                                    placeholder={t('connectModalPlaceholder')}
-                                    className={`w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-white focus:outline-none ${activeColor.borderFocus}`}
-                                />
-                            </div>
-                            <p className="text-xs text-zinc-500">
-                                {t('connectModalHelp')}
-                            </p>
-                            <div className="pt-2 flex justify-end gap-3">
-                                <button 
-                                    onClick={() => setConnectionModalOpen(false)}
-                                    className="px-4 py-2 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-lg text-sm font-medium transition-colors"
-                                >
-                                    {t('cancel')}
-                                </button>
-                                <button 
-                                    onClick={handleSaveConnection}
-                                    className={`px-4 py-2 ${activeColor.bg} ${activeColor.hover} text-white rounded-lg text-sm font-medium transition-colors`}
-                                >
-                                    {t('saveConnection')}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
-
             {/* Additional Resource Detail Modal */}
             {resourceModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
@@ -2717,7 +2560,7 @@ function SettingsContent() {
                                 />
                             </div>
                             <div className="flex gap-1 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-                                {['All', 'Account Support', 'Library Syncing', 'Game DNA & Matching', 'Job & Devlogs'].map((cat) => (
+                                {['All', t('faqCategoryAccount'), t('faqCategoryLibrary'), t('faqCategoryDna')].map((cat) => (
                                     <button
                                         key={cat}
                                         onClick={() => setSelectedFaqCategory(cat)}

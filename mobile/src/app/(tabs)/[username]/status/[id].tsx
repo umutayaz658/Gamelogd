@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import useSWR from 'swr';
+import useSWR, { mutate as globalMutate } from 'swr';
 import { ArrowLeft, RefreshCw } from 'lucide-react-native';
 
 import { fetcher, unwrapList } from '@/lib/api';
@@ -65,7 +65,14 @@ export default function StatusDetailScreen() {
               replyingToUsername={post.user.username}
               parentId={post.id}
               parentType="post"
-              onSuccess={() => mutateReplies()}
+              onSuccess={() => {
+                mutateReplies();
+                // Also revalidate any other mounted feed/posts/reviews SWR key (e.g. the
+                // replier's own profile Replies tab, `/posts/?username=...`) so a reply
+                // posted here shows up there live — mirrors ReplyQuoteModal.tsx's
+                // handleSuccess, which this inline composer path didn't previously do.
+                globalMutate((key: unknown) => typeof key === 'string' && (key.startsWith('/feed/') || key.startsWith('/posts/') || key.startsWith('/reviews/')));
+              }}
             />
           </View>
 

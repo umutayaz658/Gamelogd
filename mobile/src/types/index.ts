@@ -26,7 +26,18 @@ export interface User {
     steam_id?: string;
     xbox_gamertag?: string | null;
     dnd_mode?: boolean;
-    settings?: { privateProfile?: boolean; steamStatusPrivate?: boolean };
+    settings?: {
+        privateProfile?: boolean;
+        steamStatusPrivate?: boolean;
+        directMessages?: boolean;
+        shareActivity?: boolean;
+        blurSpoilers?: boolean;
+        matureContent?: boolean;
+        newFollowers?: boolean;
+        mentions?: boolean;
+        language?: string;
+        fontSize?: string;
+    };
     phone_number?: string;
     followers_count?: number;
     following_count?: number;

@@ -1,6 +1,7 @@
 import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ChevronDown,
   ChevronLeft,
@@ -179,8 +180,13 @@ function DiscoverySection({
 // Port of frontend/src/app/[username]/recommended/page.tsx (Faz 4 Grup F) — reached via
 // the bottom tab bar's own `/recommended` tab (a static route, not `/<username>/recommended`
 // the way web reaches it from a profile sub-link), so no back arrow like web's header has.
-// Web's 1-hour localStorage result cache is deliberately NOT ported (Faz 4 Grup F decision
-// 9) — always fetches fresh instead.
+// Web's 1-hour localStorage result cache (Faz 4 Grup F decision 9 originally deferred this)
+// is now ported too, AsyncStorage standing in for localStorage — same cache key shape
+// (`recommended_games_<username>_<tab>`), same 1-hour TTL, same games-only scope (trending/
+// hidden gems/friends playing/DNA stay uncached, matching web). No "legacy cache missing
+// cover_image" check (web/page.tsx) — that guards against pre-existing localStorage entries
+// from before web's own cover_image fix shipped; this cache never existed before, so there's
+// nothing legacy to guard against.
 export default function RecommendedScreen() {
   const { user } = useAuth();
   const bottomInset = useBottomInset();
@@ -235,6 +241,28 @@ export default function RecommendedScreen() {
         setLoading(false);
         return;
       }
+
+      const cacheKey = `recommended_games_${username}_${activeTab}`;
+
+      if (!forceRefresh) {
+        try {
+          const cached = await AsyncStorage.getItem(cacheKey);
+          if (cached) {
+            const parsed = JSON.parse(cached) as { timestamp?: number; games?: GameItem[] };
+            const isExpired = Date.now() - (parsed.timestamp || 0) > 1000 * 60 * 60; // 1 hour, mirrors web
+            if (!isExpired && parsed.games && parsed.games.length > 0) {
+              setGames(parsed.games);
+              // Artificial delay to show the loading state smoothly, mirrors web exactly.
+              setLoading(true);
+              setTimeout(() => setLoading(false), 500);
+              return;
+            }
+          }
+        } catch (err) {
+          console.error('Failed to read cached recommended games:', err);
+        }
+      }
+
       if (forceRefresh) setIsRefreshing(true);
       try {
         const params: Record<string, string | number> = {};
@@ -242,6 +270,7 @@ export default function RecommendedScreen() {
         if (forceRefresh) params.refresh = 1;
         const { data } = await api.get<GameItem[]>(`/users/${username}/recommended-games/`, { params });
         setGames(data);
+        await AsyncStorage.setItem(cacheKey, JSON.stringify({ timestamp: Date.now(), games: data }));
       } catch (err) {
         console.error('Failed to fetch recommended games:', err);
       } finally {

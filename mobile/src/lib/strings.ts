@@ -346,6 +346,203 @@ export const strings = {
     explore: 'Explore',
     settings: 'Settings',
 
+    // Settings (Faz 7 Grup A) — category list + per-category back-header labels, web's
+    // own exact English strings (frontend/src/app/settings/page.tsx).
+    myAccount: 'My Account',
+    connectedAccounts: 'Connected Accounts',
+    privacySafety: 'Privacy & Safety',
+    blockedUsersTitle: 'Blocked Users',
+    contentPreferences: 'Content Preferences',
+    displayLanguages: 'Display & Languages',
+    additionalResources: 'Additional Resources',
+    helpCenter: 'Help Center',
+
+    // Settings — Account tab (Faz 7 Grup B). gender/birthDate/location/saving/cancel
+    // already existed (reused as-is, values confirmed identical to web's own).
+    username: 'Username',
+    email: 'Email',
+    realName: 'Real Name',
+    bio: 'Bio',
+    phoneNumber: 'Phone Number',
+    showBirthDate: 'Show Birth Date on Profile',
+    showBirthDateHint: 'Show your birth date on your public profile.',
+    roles: 'Roles',
+    genderMale: 'Male',
+    genderFemale: 'Female',
+    genderNonBinary: 'Non-binary',
+    genderPreferNotToSay: 'Prefer not to say',
+    selectGender: 'Select Gender',
+    gamer: 'Gamer',
+    developer: 'Developer',
+    investor: 'Investor',
+    saveProfileChanges: 'Save Changes',
+    errorFields: 'Username and email are required!',
+    successSaveProfile: 'Profile updated successfully!',
+    changePassword: 'Change Password',
+    currentPassword: 'Current Password',
+    newPassword: 'New Password',
+    confirmNewPassword: 'Confirm New Password',
+    updatePassword: 'Update Password',
+    errorPasswordsMatch: 'New passwords do not match!',
+    successPasswordChange: 'Password changed successfully!',
+    errorPasswordChange: 'Incorrect current password or invalid new password.',
+    changeEmail: 'Change Email',
+    newEmailLabel: 'New email address',
+    newEmailPlaceholder: 'you@example.com',
+    sendVerificationCode: 'Send Code',
+    emailChangeCodeSentDesc: 'We sent a 6-digit code to',
+    verificationCodeLabel: 'Verification code',
+    verificationCodePlaceholder: '6-digit code',
+    confirmEmailChange: 'Confirm',
+    newEmailRequired: 'A new email address is required',
+    verificationCodeRequired: 'Enter the 6-digit code',
+    successEmailChange: 'Email address updated successfully.',
+    dangerZone: 'Danger Zone',
+    deleteAccountMsg: 'Once you delete your account, there is no going back. Please be certain.',
+    deleteAccount: 'Delete Account',
+    deleteAccountConfirmTitle: 'Delete Account permanently?',
+    deleteAccountConfirmDesc:
+      'This operation cannot be undone. All your synced libraries, devlogs, game DNA profiles, and social follow networks will be deleted from Gamelogd server databases permanently.',
+    deleteAccountPasswordLabel: 'Confirm your password to continue',
+    keepAccount: 'Keep My Account',
+    yesDeleteAccount: 'Yes, Delete My Account',
+    passwordRequired: 'Password is required',
+    successDeleteAccount: 'Your account has been deleted. Goodbye!',
+    errorDeleteAccount: 'Failed to delete account. Please try again.',
+
+    // Settings — Connected Accounts tab (Faz 7 Grup C). Web only actually renders
+    // Steam + Xbox cards — PSN/Twitch/Epic/GOG/EA exist as dead default state there
+    // (no UI ever reads/writes them), so there's nothing to port for those.
+    connectedAccountsDesc: 'Connect your gaming accounts to display your library and achievements.',
+    connect: 'Connect',
+    disconnect: 'Disconnect',
+    steamDesc: 'Sync your Steam library and achievements.',
+    xboxDesc: 'Connect your Xbox Live account.',
+    connectedWithUser: 'Connected (User: {username})',
+    steamSuccess: 'Steam connected successfully. Library sync started in the background.',
+    xboxSuccess: 'Xbox connected successfully. Library sync started in the background.',
+    connectionFailed: 'Connection failed. Please try again.',
+    disconnectSteamTitle: 'Disconnect Steam',
+    disconnectSteamMsg: 'Are you sure you want to disconnect your Steam account? Your imported games and playtimes will be removed.',
+    disconnectXboxTitle: 'Disconnect Xbox Live',
+    disconnectXboxMsg: 'Are you sure you want to disconnect your Xbox Live account? Your imported games and playtimes will be removed.',
+    errorSteamConnect: 'Failed to initiate Steam connection.',
+    errorXboxConnect: 'Failed to initiate Xbox connection.',
+    errorSteamDisconnect: 'Failed to disconnect Steam.',
+    errorXboxDisconnect: 'Failed to disconnect Xbox.',
+
+    // Settings — Privacy & Safety + Blocked Users (Faz 7 Grup D). unblock/
+    // unblockUserLabel/areYouSureUnblock already existed (block/unblock was built in an
+    // earlier phase) and match web's confirmUnblockTitle/confirmUnblockMsg exactly, so
+    // they're reused here as-is rather than adding duplicate keys.
+    privateProfile: 'Private Profile',
+    privateProfileDesc: 'Only followers can see your profile and activity.',
+    allowDms: 'Allow Direct Messages',
+    allowDmsDesc:
+      "When off, everyone's messages (even people you follow) arrive as a request you must accept first. When on, only messages from people who don't follow you arrive as requests.",
+    shareActivity: 'Share Game Activity',
+    shareActivityDesc: 'Automatically display the game you are currently playing.',
+    blockedUsersDesc:
+      'Here is the list of users you have blocked. Blocked users cannot follow you, see your profile details, or send you direct messages.',
+    noBlockedUsersYet: "You haven't blocked any users yet.",
+
+    // Settings — Content Preferences + Notifications (Faz 7 Grup E). `mentions` already
+    // existed (matches web's own value exactly) — reused as-is.
+    blurSpoilers: 'Blur Spoilers',
+    blurSpoilersDesc: 'Automatically hide reviews and posts tagged as spoilers.',
+    showMatureContent: 'Show Mature Content',
+    showMatureContentDesc: 'Display 18+ games and content in your feed.',
+    newFollowers: 'New Followers',
+    newFollowersDesc: 'Notify me when someone follows me.',
+    mentionsDesc: "Notify me when I'm mentioned in a post or comment.",
+    pushEnabled: 'Push notifications are enabled',
+    pushDisabled: 'Push notifications are disabled',
+    pushOpenSettings: 'Tap to open system settings',
+    pushEnablePrompt: 'Enable push notifications',
+
+    // Settings — Display & Languages (Faz 7 Grup F). The language picker and font-size
+    // slider below are UI/persistence only for now — selecting a language doesn't
+    // retranslate anything yet (mobile has no i18n system; see MEMORY's note on this —
+    // porting one for real means converting ~102 files off the static `strings` import,
+    // explicitly deferred to after Faz 7 per the user's own call), and font size doesn't
+    // resize any text yet either. Both still save to `settings` so a later pass can wire
+    // them up without a second migration.
+    language: 'Language',
+    fontSize: 'Font Size',
+    fontSizeSmall: 'Small',
+    fontSizeMedium: 'Medium',
+    fontSizeLarge: 'Large',
+    selectLanguage: 'Select Language',
+
+    // Settings — Additional Resources (Faz 7 Grup F). 5 static info modals.
+    aboutGamelogd: 'About Gamelogd',
+    aboutContent:
+      'Gamelogd is a next-generation social network tailored specifically for game enthusiasts, indie developers, and venture investors. Our platform empowers gamers to sync their libraries, catalog playtimes, and discover tailored suggestions. Developers can host development logs (Devlogs) for their games, coordinate project teams, and promote open roles. Investors can browse game pitches, analyze genre DNA trends, and schedule investor meetings directly in one integrated, responsive workspace.',
+    tos: 'Terms of Service',
+    tosContent:
+      'By utilizing Gamelogd, you agree to comply with standard platform guidelines. All content generated, including comments, game ratings, and project pitch descriptions must respect intellectual property rights and follow respectful community interaction standards. Abuse, harassment, scraping, or malicious API exploitation are strictly prohibited and will lead to swift account termination without warnings.',
+    privacyPolicy: 'Privacy Policy',
+    privacyContent:
+      'Your privacy is paramount at Gamelogd. We collect registration details (username, email), optional platform integration coordinates (Steam ID, connection state toggles), and system settings. When syncing Steam libraries, we process only public game playtimes to calculate preferences and display achievements. We do not sell user data to advertising entities, and users maintain complete control over profile visibility through the Privacy & Safety control settings.',
+    cookiePolicy: 'Cookie Policy',
+    cookieContent:
+      'Gamelogd utilizes essential cookies to maintain authenticated session tokens (JWT tokens) and secure persistent settings. Performance cookies may be used to load user settings preferences (accent color, font sizes) immediately on application mount. No non-essential tracking cookies are loaded without explicit choice.',
+    blog: 'Blog',
+    blogContent:
+      'Gamelogd Blog Hub:\n\n• Devlog Tools Launch (June 2026): A review of the new Project management and Devlog timeline system.\n• Understanding Game DNA (May 2026): How our system maps playtimes to create your genre distribution chart.\n• Investor Pitching Best Practices (April 2026): Tips on setting a realistic funding goal and detailing tech stacks.',
+
+    // Settings — Help Center (Faz 7 Grup F). `cancel` already existed. The "job" FAQ
+    // (web's faqQ6/faqA6, about Dev Hub job applications) is hidden here the same way
+    // as on web — just not included in FAQS below — since that feature isn't live yet.
+    browseFaqs: 'Browse FAQs',
+    browseFaqsDesc: 'Find answers to common questions about Gamelogd.',
+    contactSupport: 'Contact Support',
+    contactSupportDesc: 'Get in touch with our support team for assistance.',
+    reportProblem: 'Report a Problem',
+    reportProblemDesc: 'Found a bug? Let us know so we can fix it.',
+    faqsTitle: 'Frequently Asked Questions',
+    noMatchingQuestionsFound: 'No matching questions found. Try a different search.',
+    faqCategoryAccount: 'Account Support',
+    faqCategoryLibrary: 'Library Syncing',
+    faqCategoryDna: 'Game DNA & Matching',
+    faqQ1: 'How do I secure my Gamelogd account?',
+    faqA1: 'You can update your password under My Account > Account Security. We recommend using a unique password and connecting active platform profiles like Steam or Twitch.',
+    faqQ2: 'Can I change my username or email?',
+    faqA2: 'Yes, you can edit your profile details including your username under My Account section. Changing username updates your profile share URL.',
+    faqQ3: 'How do I sync my Steam games library?',
+    faqA3: 'Navigate to Connected Accounts, enter your public Steam ID 64, and click Save Connection. Make sure your Steam profile privacy state is set to Public.',
+    faqQ4: 'Why are some synced games not showing in library?',
+    faqA4: 'Syncing process may take several minutes depending on the library size. Only games with recorded playtime or achievements are imported.',
+    faqQ5: 'What is Game DNA?',
+    faqA5: "Game DNA is Gamelogd's custom metric system that analyzes synced playtimes to generate visual distribution charts showing your favorite genres.",
+    categoryLabel: 'Category',
+    subjectLabel: 'Subject',
+    descriptionLabel: 'Description',
+    subjectPlaceholder: 'Brief summary of your request...',
+    descPlaceholder: 'Explain your request in detail...',
+    submitRequest: 'Submit Request',
+    categoryGeneral: 'General Inquiry',
+    categoryAccount: 'Account Security',
+    categoryBilling: 'Billing / Subscription',
+    categoryPartnership: 'Investment Support',
+    categoryFeedback: 'Feedback & Suggestions',
+    successSupportSubmit: 'Support request submitted successfully! Our team will reach out via email.',
+    errorSupportSubmit: 'Failed to submit support ticket.',
+    bugTitleLabel: 'Bug Title',
+    bugTitlePlaceholder: 'e.g. Steam sync button returns 500 error',
+    severityLabel: 'Severity',
+    severityLow: 'Low - Visual / Minor tweak',
+    severityMedium: 'Medium - Feature broken but workaround exists',
+    severityHigh: 'High - Essential feature completely broken',
+    severityCritical: 'Critical - App crash / data loss vulnerability',
+    stepsLabel: 'Steps to Reproduce',
+    stepsPlaceholder: '1. Click Connected Accounts\n2. Input Steam ID 64\n3. Click Sync...',
+    bugDescPlaceholder: 'Provide any additional specifications or logs...',
+    submitBug: 'Submit Bug Report',
+    successBugSubmit: 'Bug report submitted successfully! Thank you for helping us improve Gamelogd.',
+    errorBugSubmit: 'Failed to submit bug report.',
+    requiredFieldsError: 'Fields are required!',
+
     // Explore (Faz 4 Grup C)
     trending: 'Trending',
     filteredHashtag: 'Filtered Hashtag',

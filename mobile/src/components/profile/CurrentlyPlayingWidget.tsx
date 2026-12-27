@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { Eye, EyeOff, Gamepad2 } from 'lucide-react-native';
 import useSWR from 'swr';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -107,9 +108,9 @@ export default function CurrentlyPlayingWidget({ profileUser, isOwnProfile, canV
       <Gamepad2 size={20} color="#71717a" style={{ opacity: 0.4 }} />
       <Text className="text-xs font-bold uppercase tracking-wider text-zinc-500">{strings.notPlaying}</Text>
       {isOwnProfile && !steamId && (
-        // Settings (Steam connect) is a Faz 7 screen — not built yet, same "render
-        // faithfully, wire later" treatment as other not-yet-built destinations.
-        <Text className="ml-auto text-[11px] font-semibold text-emerald-500">{strings.connectSteamAccount}</Text>
+        <Pressable onPress={() => router.push('/settings/connected')} hitSlop={8} className="ml-auto">
+          <Text className="text-[11px] font-semibold text-emerald-500">{strings.connectSteamAccount}</Text>
+        </Pressable>
       )}
       {isOwnProfile && !!steamId && <View className="ml-auto">{privacyToggle}</View>}
     </View>

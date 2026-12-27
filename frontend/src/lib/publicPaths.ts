@@ -8,12 +8,16 @@
 const RESERVED_TOP_LEVEL_SEGMENTS = [
     'login', 'register', 'verify-email', 'settings', 'messages', 'notifications',
     'bookmarks', 'devs', 'collabs', 'invest', 'games', 'developer', 'news',
-    'organisations', 'projects', 'explore', 'home',
+    'organisations', 'projects', 'explore', 'home', 'privacy', 'terms', 'cookie-policy',
 ];
 
 // Fixed prefixes that are public/indexable content, EXCEPT their `/dashboard` subroute
-// (member-only management UI under organisations/[slug] and projects/[id]).
-const PUBLIC_CONTENT_PREFIXES = ['/games', '/developer', '/news', '/organisations', '/projects', '/explore', '/home'];
+// (member-only management UI under organisations/[slug] and projects/[id]). Privacy/terms/
+// cookie-policy have no `/dashboard` subroute, but share this list rather than
+// PUBLIC_USERNAME_SUFFIXES's incidental "unreserved segment with an empty suffix" match —
+// they're real standalone pages, not [username] routes, and App Store/Play Console
+// submission requires a publicly-reachable Privacy Policy URL (no login wall).
+const PUBLIC_CONTENT_PREFIXES = ['/games', '/developer', '/news', '/organisations', '/projects', '/explore', '/home', '/privacy', '/terms', '/cookie-policy'];
 
 // Shapes under the [username] catch-most segment that are public/indexable. Anything else
 // under an unreserved first segment (e.g. /{username}/recommended) falls through to

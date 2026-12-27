@@ -25,6 +25,14 @@ if not SECRET_KEY:
 
 ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost 127.0.0.1 [::1]').split(' ')
 
+# Free static ngrok domain tunneling to this backend during local dev, used only for the
+# Xbox OAuth redirect_uri (see XboxAuthViewSet.xbox_auth_url) — Azure won't accept a bare
+# LAN IP there. Added to ALLOWED_HOSTS below so the callback request, which arrives via
+# that domain, passes Django's own Host header check too.
+NGROK_DOMAIN = os.environ.get('NGROK_DOMAIN', '')
+if NGROK_DOMAIN:
+    ALLOWED_HOSTS.append(NGROK_DOMAIN)
+
 
 # Application definition
 

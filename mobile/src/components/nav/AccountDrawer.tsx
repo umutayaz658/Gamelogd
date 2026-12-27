@@ -32,9 +32,7 @@ interface MenuItem {
 // (Explore/Notifications/Messages/Bookmarks/Profile/Settings + Log Game), not the
 // cut-down Bookmarks+Profile-only version Faz 1 plan decision 7 shipped. Web keeps those
 // items despite having its own bottom tab bar for the same three — matching that here
-// instead of re-litigating the redundancy. Settings still has no screen (Faz 7) —
-// rendered with full visual fidelity but inert on tap, same stub pattern as Faz 1's
-// message button before composer existed. The user/organisation/project search
+// instead of re-litigating the redundancy. The user/organisation/project search
 // (EntitySearch) that briefly lived here moved to the top of explore.tsx instead — the
 // Explore entry above (and web's own) is a magnifying glass now specifically because
 // that's where it points.
@@ -93,8 +91,7 @@ export default function AccountDrawer({ visible, onClose }: AccountDrawerProps) 
     { key: 'messages', label: strings.messages, Icon: MessageSquare, badge: unreadMessages, onPress: () => navigateTo('/messages') },
     { key: 'bookmarks', label: strings.bookmarks, Icon: Bookmark, onPress: () => navigateTo('/bookmarks') },
     { key: 'profile', label: strings.viewProfile, Icon: User, onPress: () => navigateTo(`/${user.username}`) },
-    // No screen yet (Faz 7) — visually identical row, tap is a no-op.
-    { key: 'settings', label: strings.settings, Icon: Settings, onPress: () => {} },
+    { key: 'settings', label: strings.settings, Icon: Settings, onPress: () => navigateTo('/settings') },
   ];
 
   return (
@@ -128,11 +125,11 @@ export default function AccountDrawer({ visible, onClose }: AccountDrawerProps) 
                 </View>
               </Pressable>
 
-              <ScrollView className="flex-1 p-2">
+              <ScrollView className="flex-1" contentContainerStyle={{ padding: 8, gap: 4 }}>
                 {menuItems.map((item) => (
                   <Pressable key={item.key} onPress={item.onPress} className="flex-row items-center gap-4 rounded-xl px-4 py-3">
                     <View>
-                      <item.Icon size={20} color="#a1a1aa" />
+                      <item.Icon size={24} color="#a1a1aa" />
                       {!!item.badge && item.badge > 0 && (
                         <View className="absolute -right-2 -top-1 h-4 min-w-4 items-center justify-center rounded-full border-2 border-zinc-950 bg-emerald-600 px-0.5">
                           <Text
@@ -152,7 +149,7 @@ export default function AccountDrawer({ visible, onClose }: AccountDrawerProps) 
                         </View>
                       )}
                     </View>
-                    <Text className="text-base font-medium text-zinc-400">{item.label}</Text>
+                    <Text className="text-lg font-medium text-zinc-400">{item.label}</Text>
                   </Pressable>
                 ))}
 
@@ -160,14 +157,14 @@ export default function AccountDrawer({ visible, onClose }: AccountDrawerProps) 
                   onPress={handleLogGame}
                   className="mt-4 flex-row items-center gap-4 rounded-xl bg-emerald-600 px-4 py-3"
                 >
-                  <PlusCircle size={20} color="#ffffff" />
-                  <Text className="text-base font-bold text-white">{strings.logGame}</Text>
+                  <PlusCircle size={24} color="#ffffff" />
+                  <Text className="text-lg font-bold text-white">{strings.logGame}</Text>
                 </Pressable>
               </ScrollView>
 
-              <Pressable onPress={handleLogout} className="m-2 flex-row items-center gap-3 rounded-xl px-4 py-3">
-                <LogOut size={16} color="#f43f5e" />
-                <Text className="text-sm text-rose-500">{strings.logOut}</Text>
+              <Pressable onPress={handleLogout} className="m-2 flex-row items-center gap-4 rounded-xl px-4 py-3">
+                <LogOut size={24} color="#f43f5e" />
+                <Text className="text-lg text-rose-500">{strings.logOut}</Text>
               </Pressable>
             </Animated.View>
           </View>

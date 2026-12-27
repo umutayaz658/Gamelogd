@@ -36,7 +36,26 @@
           "microphonePermission": false
         }
       ],
-      "expo-video"
-    ]
+      "expo-video",
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#10b981"
+        }
+      ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "ff49f77a-3432-40b8-982a-97d379c126f5"
+      }
+    },
+    "owner": "gamelogd"
   }
 }

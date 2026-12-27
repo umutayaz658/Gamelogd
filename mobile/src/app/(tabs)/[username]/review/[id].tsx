@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import useSWR from 'swr';
+import useSWR, { mutate as globalMutate } from 'swr';
 import { ArrowLeft, RefreshCw } from 'lucide-react-native';
 
 import { fetcher, unwrapList } from '@/lib/api';
@@ -49,7 +49,13 @@ export default function ReviewDetailScreen() {
               replyingToUsername={review.user.username}
               parentId={review.id}
               parentType="review"
-              onSuccess={() => mutateReplies()}
+              onSuccess={() => {
+                mutateReplies();
+                // See status/[id].tsx's identical comment — mirrors ReplyQuoteModal.tsx's
+                // handleSuccess so a reply posted here also shows up live on the replier's
+                // own profile Replies tab.
+                globalMutate((key: unknown) => typeof key === 'string' && (key.startsWith('/feed/') || key.startsWith('/posts/') || key.startsWith('/reviews/')));
+              }}
             />
           </View>
 

@@ -1,5 +1,6 @@
 import logging
 import random
+from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import viewsets, permissions, filters, generics, serializers
@@ -27,6 +28,61 @@ from api.permissions import IsOwnerOrReadOnly, ProjectAccessPermission, Organisa
 from api.authentication import set_auth_cookie, clear_auth_cookie
 
 from rest_framework.throttling import ScopedRateThrottle
+
+
+MOBILE_OAUTH_REDIRECT = "gamelogd://settings/connected"
+
+
+def _oauth_redirect_base(from_mobile):
+    """
+    Base URL the Steam/Xbox OAuth callbacks redirect back to once the flow completes.
+    Web always redirects to the Next.js settings page. The mobile app opens the OAuth
+    URL in its own in-app WebView (not the OS browser — a real external browser tab
+    isn't part of the app's own task on Android, so a `gamelogd://` redirect from
+    there has no running app to reliably hand back to, deep link or not; see the
+    connected-accounts screen's own notes). That WebView's `onShouldStartLoadWithRequest`
+    is watching for this exact URL and intercepts it client-side before the WebView
+    would otherwise fail to load an unknown `gamelogd://` scheme.
+    """
+    if from_mobile:
+        return MOBILE_OAUTH_REDIRECT
+    frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')
+    return f"{frontend_url}/settings"
+
+
+def _xbox_uses_public_client(from_mobile):
+    """
+    True exactly when the ngrok dev redirect_uri is in play — Azure has that one
+    registered under "Mobile and desktop applications" (a public client), so
+    Microsoft's token endpoint requires the exchange to omit client_secret entirely,
+    unlike web's own "Web" (confidential client) registration.
+    """
+    return bool(from_mobile and settings.DEBUG and getattr(settings, 'NGROK_DOMAIN', ''))
+
+
+def _xbox_callback_url(request, from_mobile):
+    """
+    The redirect_uri sent to Microsoft — must be byte-identical between the initial
+    authorize request (xbox_auth_url) and the token exchange (xbox_auth_callback), or
+    Microsoft's token endpoint rejects the exchange with a 400. `request.build_absolute_uri`
+    alone isn't reliable for the mobile+ngrok dev case: ngrok terminates TLS itself and
+    forwards plain HTTP to Django, and SECURE_PROXY_SSL_HEADER is only trusted when
+    DEBUG is off (see settings.py), so Django would otherwise compute `http://` here
+    even though `https://` was what Microsoft was actually told during authorization.
+    """
+    if _xbox_uses_public_client(from_mobile):
+        return f"https://{settings.NGROK_DOMAIN}/api/users/xbox_auth_callback/"
+    return request.build_absolute_uri('/api/users/xbox_auth_callback/')
+
+
+class OAuthCallbackRedirect(HttpResponseRedirect):
+    """
+    Plain HttpResponseRedirect rejects a `gamelogd://` target with DisallowedRedirect —
+    its allowed_schemes is hardcoded to http/https/ftp, with no constructor arg to widen
+    it. Steam/Xbox's OAuth callbacks need to send that scheme back to the mobile app, so
+    they use this subclass instead; it still allows http/https for the web case too.
+    """
+    allowed_schemes = HttpResponseRedirect.allowed_schemes + ['gamelogd']
 
 
 def get_hidden_user_ids(user):
@@ -361,41 +417,39 @@ class UserViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])
     def steam_auth_url(self, request):
         from api.services.oauth import get_steam_openid_url
-        
-        callback_url = request.build_absolute_uri('/api/users/steam_auth_callback/')
-        url = get_steam_openid_url(callback_url)
-        
-        # Save user_id in session/cookie or use state parameter (Steam OpenID doesn't support state natively well,
-        # but we can append it to the return_to URL)
         from django.core import signing
-        state = signing.dumps({'user_id': request.user.id})
-        
+
+        # Steam OpenID doesn't support an opaque state param natively, so it's appended
+        # to the return_to (callback) URL instead. `mobile=1` here tells the mobile app
+        # it initiated this flow so the callback redirects to the app's own WebView
+        # sentinel URL instead of the web frontend — see `_oauth_redirect_base`.
+        from_mobile = request.query_params.get('mobile') == '1'
+        state = signing.dumps({'user_id': request.user.id, 'mobile': from_mobile})
+
         callback_url = request.build_absolute_uri(f'/api/users/steam_auth_callback/?state={state}')
         url = get_steam_openid_url(callback_url)
-        
+
         return Response({"url": url}, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
     def steam_auth_callback(self, request):
         from django.core import signing
-        from django.http import HttpResponseRedirect
-        from django.conf import settings
         from api.services.oauth import verify_steam_openid_response
         from api.models import User as UserModel
 
-        frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')
         state = request.GET.get('state')
-        
+
         try:
             state_data = signing.loads(state, max_age=3600)
             user_id = state_data['user_id']
             user = UserModel.objects.get(id=user_id)
+            redirect_base = _oauth_redirect_base(state_data.get('mobile', False))
         except Exception:
-            return HttpResponseRedirect(f"{frontend_url}/settings?sync=error&reason=invalid_state")
-            
+            return OAuthCallbackRedirect(f"{_oauth_redirect_base(False)}?sync=error&reason=invalid_state")
+
         steam_id = verify_steam_openid_response(request.GET)
         if not steam_id:
-            return HttpResponseRedirect(f"{frontend_url}/settings?sync=error&reason=verification_failed")
+            return OAuthCallbackRedirect(f"{redirect_base}?sync=error&reason=verification_failed")
             
         user.steam_id = steam_id
         user.save()
@@ -428,18 +482,18 @@ class UserViewSet(viewsets.ReadOnlyModelViewSet):
                 # never fires here — without this, every Steam sync leaks one open connection.
                 connections.close_all()
         threading.Thread(target=run_sync, daemon=True).start()
-        
-        return HttpResponseRedirect(f"{frontend_url}/settings?sync=steam_success")
+
+        return OAuthCallbackRedirect(f"{redirect_base}?sync=steam_success")
 
     @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])
     def xbox_auth_url(self, request):
         from django.core import signing
         from api.services.oauth import get_xbox_oauth_url
-        
-        state = signing.dumps({'user_id': request.user.id})
-        # Build absolute callback URL so it works in both local and production environments
-        callback_url = request.build_absolute_uri('/api/users/xbox_auth_callback/')
-        
+
+        from_mobile = request.query_params.get('mobile') == '1'
+        state = signing.dumps({'user_id': request.user.id, 'mobile': from_mobile})
+        callback_url = _xbox_callback_url(request, from_mobile)
+
         try:
             url = get_xbox_oauth_url(callback_url)
             # Append state to the Microsoft OAuth URL
@@ -451,31 +505,30 @@ class UserViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
     def xbox_auth_callback(self, request):
         from django.core import signing
-        from django.http import HttpResponseRedirect
-        from django.conf import settings
         from api.services.oauth import process_xbox_oauth_flow
         from api.models import User as UserModel
 
-        frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')
         code = request.GET.get('code')
         state = request.GET.get('state')
-        
+
         if not code or not state:
-            return HttpResponseRedirect(f"{frontend_url}/settings?sync=error&reason=missing_params")
-            
+            return OAuthCallbackRedirect(f"{_oauth_redirect_base(False)}?sync=error&reason=missing_params")
+
         try:
             state_data = signing.loads(state, max_age=3600)
             user_id = state_data['user_id']
             user = UserModel.objects.get(id=user_id)
+            from_mobile = state_data.get('mobile', False)
+            redirect_base = _oauth_redirect_base(from_mobile)
         except Exception:
-            return HttpResponseRedirect(f"{frontend_url}/settings?sync=error&reason=invalid_state")
-            
-        # Build absolute callback URL so it matches the one registered in Azure
-        callback_url = request.build_absolute_uri('/api/users/xbox_auth_callback/')
-        result = process_xbox_oauth_flow(code, callback_url)
-        
+            return OAuthCallbackRedirect(f"{_oauth_redirect_base(False)}?sync=error&reason=invalid_state")
+
+        # Must match the redirect_uri used in xbox_auth_url's authorize request exactly.
+        callback_url = _xbox_callback_url(request, from_mobile)
+        result = process_xbox_oauth_flow(code, callback_url, use_client_secret=not _xbox_uses_public_client(from_mobile))
+
         if not result:
-            return HttpResponseRedirect(f"{frontend_url}/settings?sync=error&reason=xbox_auth_failed")
+            return OAuthCallbackRedirect(f"{redirect_base}?sync=error&reason=xbox_auth_failed")
             
         gamertag, xuid, xsts_token, user_hash = result
             
@@ -512,8 +565,8 @@ class UserViewSet(viewsets.ReadOnlyModelViewSet):
                 # never fires here — without this, every Xbox sync leaks one open connection.
                 connections.close_all()
         threading.Thread(target=run_sync, daemon=True).start()
-        
-        return HttpResponseRedirect(f"{frontend_url}/settings?sync=xbox_success")
+
+        return OAuthCallbackRedirect(f"{redirect_base}?sync=xbox_success")
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def disconnect_xbox(self, request):
@@ -552,6 +605,29 @@ class UserViewSet(viewsets.ReadOnlyModelViewSet):
                 entry.save()
                 
         return Response({'status': 'disconnected'}, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated], url_path='register-push-token')
+    def register_push_token(self, request):
+        from api.models import PushToken
+
+        token = (request.data.get('token') or '').strip()
+        if not token:
+            return Response({"error": "token is required"}, status=status.HTTP_400_BAD_REQUEST)
+
+        # `token` is globally unique, not per-user — re-registering the same device under
+        # a different account (sign out, sign in as someone else) moves it to that
+        # account instead of leaving a stale row still pointing at the previous one.
+        PushToken.objects.update_or_create(token=token, defaults={'user': request.user})
+        return Response({'status': 'registered'}, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated], url_path='unregister-push-token')
+    def unregister_push_token(self, request):
+        from api.models import PushToken
+
+        token = (request.data.get('token') or '').strip()
+        if token:
+            PushToken.objects.filter(token=token, user=request.user).delete()
+        return Response({'status': 'unregistered'}, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated], url_path='change-password')
     def change_password(self, request):
