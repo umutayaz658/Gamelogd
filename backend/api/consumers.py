@@ -185,52 +185,73 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
             "is_typing": event["is_typing"],
         })
 
+from concurrent.futures import ThreadPoolExecutor
+
+# These broadcast functions are called synchronously from plain (non-async) DRF views on
+# nearly every messaging action (send/read/react/edit/delete). async_to_sync() there is
+# unsafe: if the calling thread is one of Django's own thread-sensitive request-handling
+# threads, async_to_sync must hand the coroutine to the main event loop thread and block
+# waiting for it — and if that main thread happens to be synchronously tearing down a
+# request's thread-sensitive context at the same moment (joining that same worker
+# thread), the two threads wait on each other forever. Dispatching through this
+# independent pool (same reasoning as push.py's _PUSH_EXECUTOR) means async_to_sync runs
+# on a thread with no thread-sensitive affinity to the main loop, so it spins up its own
+# loop instead of waiting on it — no shared thread to deadlock over.
+_BROADCAST_EXECUTOR = ThreadPoolExecutor(max_workers=10, thread_name_prefix='ws-broadcast')
+
+
 def send_user_update(user_id):
-    from channels.layers import get_channel_layer
-    from asgiref.sync import async_to_sync
-    channel_layer = get_channel_layer()
-    if channel_layer:
-        async_to_sync(channel_layer.group_send)(
-            f"user_{user_id}",
-            {
-                "type": "update_counts"
-            }
-        )
+    def run():
+        from channels.layers import get_channel_layer
+        from asgiref.sync import async_to_sync
+        channel_layer = get_channel_layer()
+        if channel_layer:
+            async_to_sync(channel_layer.group_send)(
+                f"user_{user_id}",
+                {
+                    "type": "update_counts"
+                }
+            )
+    _BROADCAST_EXECUTOR.submit(run)
 
 def broadcast_conversation_event(conversation_id, event_type, payload):
     """Push a live event (message.new/edited/deleted/reaction/pinned/unpinned/read) to
     every connection currently joined to this conversation's room. `payload` should
     already be the full JSON-serializable dict to send to the client (views.py builds
     this from the same serializers REST responses use, so the shape matches exactly)."""
-    from channels.layers import get_channel_layer
-    from asgiref.sync import async_to_sync
-    channel_layer = get_channel_layer()
-    if not channel_layer:
-        return
-    async_to_sync(channel_layer.group_send)(
-        f"conversation_{conversation_id}",
-        {
-            "type": "conversation_event",
-            "payload": {"type": event_type, "conversation_id": conversation_id, **payload},
-        },
-    )
+    def run():
+        from channels.layers import get_channel_layer
+        from asgiref.sync import async_to_sync
+        channel_layer = get_channel_layer()
+        if not channel_layer:
+            return
+        async_to_sync(channel_layer.group_send)(
+            f"conversation_{conversation_id}",
+            {
+                "type": "conversation_event",
+                "payload": {"type": event_type, "conversation_id": conversation_id, **payload},
+            },
+        )
+    _BROADCAST_EXECUTOR.submit(run)
 
 def broadcast_conversation_summary(user_ids, payload):
     """Lightweight "your conversation list changed" nudge, sent to each listed user's own
     user_{id} group (not the conversation room) — reaches a participant even if they
     don't currently have this conversation open/joined, which is what lets the inbox
     screen reorder/update live instead of only the open thread."""
-    from channels.layers import get_channel_layer
-    from asgiref.sync import async_to_sync
-    channel_layer = get_channel_layer()
-    if not channel_layer:
-        return
-    for user_id in user_ids:
-        async_to_sync(channel_layer.group_send)(
-            f"user_{user_id}",
-            {
-                "type": "conversation_summary",
-                "payload": {"type": "conversation.updated", **payload},
-            },
-        )
+    def run():
+        from channels.layers import get_channel_layer
+        from asgiref.sync import async_to_sync
+        channel_layer = get_channel_layer()
+        if not channel_layer:
+            return
+        for user_id in user_ids:
+            async_to_sync(channel_layer.group_send)(
+                f"user_{user_id}",
+                {
+                    "type": "conversation_summary",
+                    "payload": {"type": "conversation.updated", **payload},
+                },
+            )
+    _BROADCAST_EXECUTOR.submit(run)
 
