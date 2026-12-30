@@ -200,31 +200,49 @@ from concurrent.futures import ThreadPoolExecutor
 _BROADCAST_EXECUTOR = ThreadPoolExecutor(max_workers=10, thread_name_prefix='ws-broadcast')
 
 
+def _dispatch_broadcast(run):
+    """
+    Normally offloads `run` (which calls async_to_sync(channel_layer.group_send)) to
+    _BROADCAST_EXECUTOR — see that executor's comment above for why. The one exception:
+    channels.layers.InMemoryChannelLayer (used in tests and local dev without
+    REDIS_URL/Redis configured) keeps its per-channel queues as plain asyncio.Queue
+    objects, bound to whichever event loop was running when each queue was created.
+    Running `run()` on the executor's own separate loop means a send can never reach a
+    receiver (e.g. a test's WebsocketCommunicator) listening on a different loop — not a
+    timing race, it structurally never arrives. That backend only ever runs
+    single-process/single-loop anyway, so the deadlock this executor exists to avoid
+    (real concurrent request traffic contending with the main loop) isn't a risk there
+    either, making the direct, synchronous call just as safe as it was before this
+    executor existed.
+    """
+    from channels.layers import get_channel_layer
+    channel_layer = get_channel_layer()
+    if channel_layer is None:
+        return
+    if type(channel_layer).__name__ == 'InMemoryChannelLayer':
+        run(channel_layer)
+    else:
+        _BROADCAST_EXECUTOR.submit(run, channel_layer)
+
+
 def send_user_update(user_id):
-    def run():
-        from channels.layers import get_channel_layer
+    def run(channel_layer):
         from asgiref.sync import async_to_sync
-        channel_layer = get_channel_layer()
-        if channel_layer:
-            async_to_sync(channel_layer.group_send)(
-                f"user_{user_id}",
-                {
-                    "type": "update_counts"
-                }
-            )
-    _BROADCAST_EXECUTOR.submit(run)
+        async_to_sync(channel_layer.group_send)(
+            f"user_{user_id}",
+            {
+                "type": "update_counts"
+            }
+        )
+    _dispatch_broadcast(run)
 
 def broadcast_conversation_event(conversation_id, event_type, payload):
     """Push a live event (message.new/edited/deleted/reaction/pinned/unpinned/read) to
     every connection currently joined to this conversation's room. `payload` should
     already be the full JSON-serializable dict to send to the client (views.py builds
     this from the same serializers REST responses use, so the shape matches exactly)."""
-    def run():
-        from channels.layers import get_channel_layer
+    def run(channel_layer):
         from asgiref.sync import async_to_sync
-        channel_layer = get_channel_layer()
-        if not channel_layer:
-            return
         async_to_sync(channel_layer.group_send)(
             f"conversation_{conversation_id}",
             {
@@ -232,19 +250,15 @@ def broadcast_conversation_event(conversation_id, event_type, payload):
                 "payload": {"type": event_type, "conversation_id": conversation_id, **payload},
             },
         )
-    _BROADCAST_EXECUTOR.submit(run)
+    _dispatch_broadcast(run)
 
 def broadcast_conversation_summary(user_ids, payload):
     """Lightweight "your conversation list changed" nudge, sent to each listed user's own
     user_{id} group (not the conversation room) — reaches a participant even if they
     don't currently have this conversation open/joined, which is what lets the inbox
     screen reorder/update live instead of only the open thread."""
-    def run():
-        from channels.layers import get_channel_layer
+    def run(channel_layer):
         from asgiref.sync import async_to_sync
-        channel_layer = get_channel_layer()
-        if not channel_layer:
-            return
         for user_id in user_ids:
             async_to_sync(channel_layer.group_send)(
                 f"user_{user_id}",
@@ -253,5 +267,5 @@ def broadcast_conversation_summary(user_ids, payload):
                     "payload": {"type": "conversation.updated", **payload},
                 },
             )
-    _BROADCAST_EXECUTOR.submit(run)
+    _dispatch_broadcast(run)
 
