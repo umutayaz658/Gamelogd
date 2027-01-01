@@ -59,7 +59,14 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',
+    # WhiteNoise doesn't declare async_capable, so under daphne/ASGI Django forced every
+    # single request (not just static-file ones) through an extra sync<->async hand-off
+    # to bridge this one sync-only link back to the async-capable middleware on either
+    # side of it — the confirmed root cause of the 2027-01-01 production deadlocks
+    # (live py-spy dumps showed worker threads blocked in WhiteNoiseMiddleware.__call__
+    # -> AsyncToSync.__call__ on ordinary API requests, unrelated to WebSocket broadcasts).
+    # Static files (admin assets) are now served by a plain view instead — see urls.py —
+    # so that sync path is only taken on the rare request that actually hits /static/.
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -254,16 +261,13 @@ STORAGES = {
         "BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage" if os.environ.get('CLOUDINARY_URL') else "django.core.files.storage.FileSystemStorage",
     },
     "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        "BACKEND": "config.storage.NonStrictManifestStaticFilesStorage",
     },
 }
 
 # Legacy storage configurations for compatibility with older third-party packages (like django-cloudinary-storage)
-STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+STATICFILES_STORAGE = "config.storage.NonStrictManifestStaticFilesStorage"
 DEFAULT_FILE_STORAGE = "cloudinary_storage.storage.MediaCloudinaryStorage" if os.environ.get('CLOUDINARY_URL') else "django.core.files.storage.FileSystemStorage"
-
-# Do not crash the build if some static files referenced in CSS files (e.g. source maps, missing svgs) are missing.
-WHITENOISE_MANIFEST_STRICT = False
 
 
 
